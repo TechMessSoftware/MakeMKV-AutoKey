@@ -39,9 +39,20 @@
 #include <QVBoxLayout>
 #include <QWidget>
 #include <QIcon>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QJsonParseError>
+#include <QJsonValue>
+#include <QScrollArea>
+#include <QUrlQuery>
+#include <QUuid>
 
 #include "key_store.h"
 #include "startup_manager.h"
+
+#ifndef APP_VERSION
+#define APP_VERSION "0.1.0"
+#endif
 
 namespace {
 
@@ -115,6 +126,36 @@ constexpr auto kStyleSheet = R"(
         padding: 8px;
     }
 )";
+
+constexpr auto kAppUpdateApiUrl =
+    "https://techmess.net/api/v1/apps/9f9986285721b3cbebc8dada09672ffa/releases";
+
+struct AppRelease {
+    QString version;
+    QString notes;
+    QUrl downloadUrl;
+};
+
+AppRelease parseRelease(const QJsonObject &object) {
+    AppRelease release;
+    release.version = object.value(QStringLiteral("version")).toString().trimmed();
+    release.notes = object.value(QStringLiteral("notes")).toString().trimmed();
+
+    const QString downloadUrl =
+        object.value(QStringLiteral("downloadUrl")).toString().trimmed();
+    if (downloadUrl.isEmpty()) {
+        return release;
+    }
+    QUrl url(downloadUrl);
+    if (url.isRelative()) {
+        url = QUrl(QStringLiteral("https://techmess.net")).resolved(url);
+    }
+    if (url.isValid() && url.scheme() == QStringLiteral("https") &&
+        !url.host().isEmpty()) {
+        release.downloadUrl = url;
+    }
+    return release;
+}
 
 QPixmap makeKeyIcon(const QColor &color) {
     QPixmap icon(26, 26);
@@ -307,6 +348,44 @@ public:
         scheduleLayout->addWidget(autoApplyCheckBox_);
         settingsLayout->addWidget(scheduleCard);
 
+        auto *appUpdateCard = new QFrame(settingsPage);
+        appUpdateCard->setObjectName(QStringLiteral("statusCard"));
+        auto *appUpdateLayout = new QVBoxLayout(appUpdateCard);
+        appUpdateLayout->setContentsMargins(20, 18, 20, 18);
+        appUpdateLayout->setSpacing(10);
+        auto *appUpdateTitle = new QLabel(QStringLiteral("Application updates"),
+                                          appUpdateCard);
+        appUpdateTitle->setObjectName(QStringLiteral("status"));
+        appUpdateStatusLabel_ = new QLabel(appUpdateCard);
+        appUpdateStatusLabel_->setObjectName(QStringLiteral("detail"));
+        appUpdateStatusLabel_->setStyleSheet(
+            QStringLiteral("font-weight: 600; color: #17212b;"));
+        appUpdateDetailsLabel_ = new QLabel(
+            QStringLiteral("Checks for a new version when the app opens."),
+            appUpdateCard);
+        appUpdateDetailsLabel_->setObjectName(QStringLiteral("detail"));
+        appUpdateDetailsLabel_->setWordWrap(true);
+        appUpdateDetailsLabel_->setTextFormat(Qt::PlainText);
+        appUpdateLastCheckedLabel_ = new QLabel(
+            QStringLiteral("Last checked: never"), appUpdateCard);
+        appUpdateLastCheckedLabel_->setObjectName(QStringLiteral("detail"));
+        auto *appUpdateButtons = new QHBoxLayout();
+        checkAppUpdatesButton_ = new QPushButton(
+            QStringLiteral("Check for updates"), appUpdateCard);
+        checkAppUpdatesButton_->setObjectName(QStringLiteral("secondary"));
+        downloadAppUpdateButton_ = new QPushButton(
+            QStringLiteral("Download update"), appUpdateCard);
+        downloadAppUpdateButton_->setVisible(false);
+        appUpdateButtons->addWidget(checkAppUpdatesButton_);
+        appUpdateButtons->addWidget(downloadAppUpdateButton_);
+        appUpdateButtons->addStretch(1);
+        appUpdateLayout->addWidget(appUpdateTitle);
+        appUpdateLayout->addWidget(appUpdateStatusLabel_);
+        appUpdateLayout->addWidget(appUpdateDetailsLabel_);
+        appUpdateLayout->addWidget(appUpdateLastCheckedLabel_);
+        appUpdateLayout->addLayout(appUpdateButtons);
+        settingsLayout->addWidget(appUpdateCard);
+
         auto *backgroundCard = new QFrame(settingsPage);
         backgroundCard->setObjectName(QStringLiteral("statusCard"));
         auto *backgroundLayout = new QVBoxLayout(backgroundCard);
@@ -348,7 +427,11 @@ public:
         locationLayout->addWidget(chooseFolderButton_, 0, Qt::AlignLeft);
         settingsLayout->addWidget(locationCard);
         settingsLayout->addStretch(1);
-        tabs->addTab(settingsPage, QStringLiteral("Settings"));
+        auto *settingsScrollArea = new QScrollArea(tabs);
+        settingsScrollArea->setFrameShape(QFrame::NoFrame);
+        settingsScrollArea->setWidgetResizable(true);
+        settingsScrollArea->setWidget(settingsPage);
+        tabs->addTab(settingsScrollArea, QStringLiteral("Settings"));
 
         auto *aboutPage = new QWidget(tabs);
         auto *aboutLayout = new QVBoxLayout(aboutPage);
@@ -364,8 +447,10 @@ public:
         auto *aboutDescription = new QLabel(
             QStringLiteral("Keeps your MakeMKV beta key up to date."), aboutCard);
         aboutDescription->setObjectName(QStringLiteral("detail"));
-        auto *aboutVersion = new QLabel(QStringLiteral("Version 0.1.0 · Open source"),
-                                        aboutCard);
+        auto *aboutVersion = new QLabel(
+            QStringLiteral("Version %1 · Open source")
+                .arg(QStringLiteral(APP_VERSION)),
+            aboutCard);
         aboutVersion->setObjectName(QStringLiteral("detail"));
         aboutCardLayout->addWidget(aboutTitle);
         aboutCardLayout->addWidget(aboutDescription);
@@ -381,6 +466,17 @@ public:
                 this, [this] { checkForKey(); });
         connect(applyButton_, &QPushButton::clicked,
                 this, [this] { applyLatestKey(); });
+        connect(checkAppUpdatesButton_, &QPushButton::clicked,
+                this, [this] { checkForAppUpdates(); });
+        connect(downloadAppUpdateButton_, &QPushButton::clicked,
+                this, [this] {
+                    if (!appUpdateDownloadUrl_.isEmpty() &&
+                        !QDesktopServices::openUrl(appUpdateDownloadUrl_)) {
+                        QMessageBox::warning(
+                            this, QStringLiteral("Could not open update"),
+                            QStringLiteral("Open the update download link in your browser."));
+                    }
+                });
         QSettings preferences;
         autoCheckBox_->setChecked(
             preferences.value(QStringLiteral("automaticChecksEnabled"), true)
@@ -402,6 +498,7 @@ public:
             preferences.value(QStringLiteral("lastCheckedAt")).toDateTime());
         displayLastPulled(
             preferences.value(QStringLiteral("lastPulledKeyAt")).toDateTime());
+        restoreAppUpdateDetails(preferences);
         connect(launchAtStartupCheckBox_, &QCheckBox::toggled,
                 this, [this](bool enabled) {
                     QString error;
@@ -462,6 +559,7 @@ public:
             if (autoCheckBox_->isChecked()) {
                 checkForKey(true);
             }
+            checkForAppUpdates();
         });
     }
 
@@ -477,6 +575,193 @@ protected:
     }
 
 private:
+    void displayAppUpdateLastChecked(const QDateTime &checkedAt) {
+        if (!checkedAt.isValid()) {
+            appUpdateLastCheckedLabel_->setText(
+                QStringLiteral("Last checked: never"));
+            return;
+        }
+        const QString formatted = QLocale(QLocale::English)
+                                      .toString(checkedAt.toLocalTime(),
+                                                QStringLiteral("d MMM yyyy, HH:mm"));
+        appUpdateLastCheckedLabel_->setText(
+            QStringLiteral("Last checked: %1").arg(formatted));
+    }
+
+    void restoreAppUpdateDetails(const QSettings &preferences) {
+        displayAppUpdateLastChecked(
+            preferences.value(QStringLiteral("appUpdateLastCheckedAt")).toDateTime());
+
+        if (!preferences.contains(QStringLiteral("appUpdateAvailable"))) {
+            appUpdateStatusLabel_->setText(
+                QStringLiteral("Installed version: %1").arg(QStringLiteral(APP_VERSION)));
+            return;
+        }
+
+        AppRelease release;
+        release.version = preferences
+                              .value(QStringLiteral("appUpdateVersion"))
+                              .toString();
+        release.notes = preferences
+                            .value(QStringLiteral("appUpdateNotes"))
+                            .toString();
+        const QUrl cachedDownloadUrl(
+            preferences.value(QStringLiteral("appUpdateDownloadUrl")).toString());
+        if (cachedDownloadUrl.isValid() &&
+            cachedDownloadUrl.scheme() == QStringLiteral("https") &&
+            !cachedDownloadUrl.host().isEmpty()) {
+            release.downloadUrl = cachedDownloadUrl;
+        }
+        displayAppUpdateResult(
+            preferences.value(QStringLiteral("appUpdateAvailable")).toBool(),
+            release);
+    }
+
+    void displayAppUpdateResult(bool updateAvailable,
+                                const AppRelease &release) {
+        if (updateAvailable) {
+            appUpdateStatusLabel_->setText(
+                release.version.isEmpty()
+                    ? QStringLiteral("An update is available")
+                    : QStringLiteral("Version %1 is available").arg(release.version));
+            appUpdateStatusLabel_->setStyleSheet(
+                QStringLiteral("font-weight: 600; color: #1769aa;"));
+        } else {
+            appUpdateStatusLabel_->setText(
+                QStringLiteral("App is up to date ✓"));
+            appUpdateStatusLabel_->setStyleSheet(
+                QStringLiteral("font-weight: 600; color: #238636;"));
+        }
+
+        QString details = release.notes;
+        if (details.size() > 1200) {
+            details = details.left(1200).trimmed() + QStringLiteral("…");
+        }
+        if (details.isEmpty()) {
+            details = updateAvailable
+                          ? QStringLiteral("A new release is ready.")
+                          : QStringLiteral("You are running version %1.")
+                                .arg(QStringLiteral(APP_VERSION));
+        }
+        if (updateAvailable && release.downloadUrl.isEmpty()) {
+            details += QStringLiteral("\n\nThe release download is not available yet.");
+        }
+        appUpdateDetailsLabel_->setText(details);
+        appUpdateDownloadUrl_ = release.downloadUrl;
+        downloadAppUpdateButton_->setVisible(
+            updateAvailable && !appUpdateDownloadUrl_.isEmpty());
+        if (updateAvailable && !release.version.isEmpty()) {
+            downloadAppUpdateButton_->setText(
+                QStringLiteral("Download %1").arg(release.version));
+        } else {
+            downloadAppUpdateButton_->setText(QStringLiteral("Download update"));
+        }
+    }
+
+    void checkForAppUpdates() {
+        if (appUpdateCheckInProgress_) {
+            return;
+        }
+        appUpdateCheckInProgress_ = true;
+        checkAppUpdatesButton_->setEnabled(false);
+        checkAppUpdatesButton_->setText(QStringLiteral("Checking…"));
+        appUpdateStatusLabel_->setText(QStringLiteral("Checking for updates…"));
+        appUpdateStatusLabel_->setStyleSheet(
+            QStringLiteral("font-weight: 600; color: #17212b;"));
+        appUpdateDetailsLabel_->setText(
+            QStringLiteral("Installed version: %1").arg(QStringLiteral(APP_VERSION)));
+
+        QSettings preferences;
+        QString installId = preferences
+                                .value(QStringLiteral("appUpdateInstallId"))
+                                .toString()
+                                .trimmed();
+        if (installId.isEmpty()) {
+            installId = QUuid::createUuid().toString(QUuid::WithoutBraces);
+            preferences.setValue(QStringLiteral("appUpdateInstallId"), installId);
+        }
+
+        QUrl endpoint(QString::fromLatin1(kAppUpdateApiUrl));
+        QUrlQuery query;
+        query.addQueryItem(QStringLiteral("environment"), QStringLiteral("production"));
+        query.addQueryItem(QStringLiteral("channel"), QStringLiteral("stable"));
+        query.addQueryItem(QStringLiteral("installId"), installId);
+        query.addQueryItem(QStringLiteral("currentVersion"),
+                           QStringLiteral(APP_VERSION));
+        endpoint.setQuery(query);
+
+        QNetworkRequest request(endpoint);
+        request.setHeader(QNetworkRequest::UserAgentHeader,
+                          QStringLiteral("MakeMKV-AutoKey/%1")
+                              .arg(QStringLiteral(APP_VERSION)));
+        request.setRawHeader("Accept", "application/json");
+        request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
+                             QNetworkRequest::NoLessSafeRedirectPolicy);
+        auto *reply = networkManager_->get(request);
+        QTimer::singleShot(16000, reply, [reply] {
+            if (reply->isRunning()) {
+                reply->abort();
+            }
+        });
+
+        connect(reply, &QNetworkReply::finished, this, [this, reply] {
+            const auto networkError = reply->error();
+            const QString networkErrorText = reply->errorString();
+            const QByteArray responseBody = reply->readAll();
+            reply->deleteLater();
+
+            appUpdateCheckInProgress_ = false;
+            checkAppUpdatesButton_->setEnabled(true);
+            checkAppUpdatesButton_->setText(QStringLiteral("Check for updates"));
+            const QDateTime checkedAt = QDateTime::currentDateTime();
+            displayAppUpdateLastChecked(checkedAt);
+            QSettings preferences;
+            preferences.setValue(QStringLiteral("appUpdateLastCheckedAt"), checkedAt);
+
+            if (networkError != QNetworkReply::NoError) {
+                appUpdateStatusLabel_->setText(
+                    QStringLiteral("Could not check for app updates"));
+                appUpdateStatusLabel_->setStyleSheet(
+                    QStringLiteral("font-weight: 600; color: #b42318;"));
+                appUpdateDetailsLabel_->setText(networkErrorText);
+                downloadAppUpdateButton_->setVisible(false);
+                return;
+            }
+
+            QJsonParseError parseError;
+            const QJsonDocument response =
+                QJsonDocument::fromJson(responseBody, &parseError);
+            if (parseError.error != QJsonParseError::NoError ||
+                !response.isObject() ||
+                !response.object().value(QStringLiteral("updateAvailable")).isBool()) {
+                appUpdateStatusLabel_->setText(
+                    QStringLiteral("Could not read app update information"));
+                appUpdateStatusLabel_->setStyleSheet(
+                    QStringLiteral("font-weight: 600; color: #b42318;"));
+                appUpdateDetailsLabel_->setText(
+                    parseError.error == QJsonParseError::NoError
+                        ? QStringLiteral("The update service returned an unexpected response.")
+                        : parseError.errorString());
+                downloadAppUpdateButton_->setVisible(false);
+                return;
+            }
+
+            const QJsonObject responseObject = response.object();
+            const bool updateAvailable =
+                responseObject.value(QStringLiteral("updateAvailable")).toBool();
+            const QJsonObject releaseObject =
+                responseObject.value(QStringLiteral("release")).toObject();
+            const AppRelease release = parseRelease(releaseObject);
+            preferences.setValue(QStringLiteral("appUpdateAvailable"),
+                                 updateAvailable);
+            preferences.setValue(QStringLiteral("appUpdateVersion"), release.version);
+            preferences.setValue(QStringLiteral("appUpdateNotes"), release.notes);
+            preferences.setValue(QStringLiteral("appUpdateDownloadUrl"),
+                                 release.downloadUrl.toString());
+            displayAppUpdateResult(updateAvailable, release);
+        });
+    }
+
     void displayLastChecked(const QDateTime &checkedAt) {
         if (!checkedAt.isValid()) {
             lastCheckedLabel_->setText(QStringLiteral("Last checked: never"));
@@ -752,10 +1037,17 @@ private:
     QCheckBox *launchAtStartupCheckBox_ = nullptr;
     QCheckBox *closeToTrayCheckBox_ = nullptr;
     QSystemTrayIcon *trayIcon_ = nullptr;
+    QLabel *appUpdateStatusLabel_ = nullptr;
+    QLabel *appUpdateDetailsLabel_ = nullptr;
+    QLabel *appUpdateLastCheckedLabel_ = nullptr;
+    QPushButton *checkAppUpdatesButton_ = nullptr;
+    QPushButton *downloadAppUpdateButton_ = nullptr;
+    QUrl appUpdateDownloadUrl_;
     QString availableKey_;
     QDate expiryDate_;
     bool keyChangedSinceLastPull_ = false;
     bool checkInProgress_ = false;
+    bool appUpdateCheckInProgress_ = false;
 };
 
 }  // namespace
@@ -765,6 +1057,7 @@ int main(int argc, char *argv[]) {
     QApplication application(argc, argv);
     application.setApplicationName(QStringLiteral("MakeMKV AutoKey"));
     application.setOrganizationName(QStringLiteral("MakeMKV AutoKey"));
+    application.setApplicationVersion(QStringLiteral(APP_VERSION));
     application.setFont(QFont(QStringLiteral("Arial"), 10));
 
     QPalette palette;

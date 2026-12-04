@@ -23,6 +23,7 @@ qt_add_executable(MakeMKVAutoKey
 )
 
 target_link_libraries(MakeMKVAutoKey PRIVATE Qt6::Network Qt6::Widgets)
+target_compile_definitions(MakeMKVAutoKey PRIVATE APP_VERSION=\"${PROJECT_VERSION}\")
 
 set_target_properties(MakeMKVAutoKey PROPERTIES
     OUTPUT_NAME "MakeMKV-AutoKey"
