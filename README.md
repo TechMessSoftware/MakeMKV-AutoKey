@@ -2,11 +2,14 @@
 
 ## 🔑 About
 
-MakeMKV-AutoKey helps keep your MakeMKV beta key up to date. The beta key changes monthly, and a new key may take a few days to be posted. The app is designed to check for the updated key and apply it when it becomes available, so you don't have to keep checking the website or update the key manually.
+MakeMKV-AutoKey helps keep your MakeMKV beta key up to date. The beta key changes monthly, and a new key may take a few days to be posted. The app checks the [MakeMKV beta key forum](https://forum.makemkv.com/forum/viewtopic.php?f=5&t=1053), shows the key's published expiry date, and lets you apply a new key to MakeMKV.
 
 ## ✨ Features
 
-- 🔄 Fetch the currently published MakeMKV beta key; applying it is planned for a later step.
+- 🔎 Compare the published key with the one currently installed and show its expiry date.
+- 🛡️ Apply a key after confirmation, backing up the existing settings first.
+- ⏱️ Check on launch and at a chosen 6, 12, or 24 hour interval while the app is open.
+- 🔔 Show a system-tray notification when a new key is available, where supported.
 - 🌍 Planned to run on Windows, Linux, and macOS.
 - 💚 100% open source under the [MIT License](LICENSE).
 
@@ -14,7 +17,9 @@ MakeMKV-AutoKey helps keep your MakeMKV beta key up to date. The beta key change
 
 ![Windows](https://img.shields.io/badge/Windows-0078D4?logo=windows&logoColor=white) ![Linux](https://img.shields.io/badge/Linux-FCC624?logo=linux&logoColor=black) ![macOS](https://img.shields.io/badge/macOS-000000?logo=apple&logoColor=white)
 
-This is a ground-up redesign of the original Windows-only project.
+This is a ground-up redesign of the original Windows-only project. On Windows, the key is stored in the MakeMKV registry settings. On macOS and Linux, it is written to MakeMKV's `settings.conf`; use **Choose folder** if MakeMKV uses a custom settings directory. Existing settings are backed up before they are changed.
+
+Automatic checks run only while MakeMKV AutoKey is open. When enabled, the app checks immediately on launch, then repeats at the selected interval.
 
 ## 🧑‍💻 Run locally
 
