@@ -3,9 +3,15 @@
 #include <QFont>
 #include <QFrame>
 #include <QLabel>
+#include <QLineEdit>
 #include <QMainWindow>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QNetworkRequest>
 #include <QPalette>
 #include <QPushButton>
+#include <QRegularExpression>
+#include <QUrl>
 #include <QVBoxLayout>
 #include <QWidget>
 
@@ -51,11 +57,20 @@ constexpr auto kStyleSheet = R"(
         background: #aebdca;
         color: #f7f9fb;
     }
+    QLineEdit#keyValue {
+        background: #f7f9fb;
+        border: 1px solid #dce2e8;
+        border-radius: 6px;
+        color: #17212b;
+        font-family: monospace;
+        padding: 8px;
+    }
 )";
 
 class MainWindow final : public QMainWindow {
 public:
-    MainWindow() {
+    MainWindow()
+        : networkManager_(new QNetworkAccessManager(this)) {
         setWindowTitle(QStringLiteral("MakeMKV AutoKey"));
         setMinimumSize(480, 360);
         resize(560, 410);
@@ -82,23 +97,26 @@ public:
 
         auto *section = new QLabel(QStringLiteral("BETA KEY"), card);
         section->setObjectName(QStringLiteral("section"));
-        auto *status = new QLabel(
-            QStringLiteral("Updater framework is ready"), card);
-        status->setObjectName(QStringLiteral("status"));
-        auto *detail = new QLabel(
-            QStringLiteral("Automatic key retrieval and installation will be "
-                           "added in the next step."), card);
-        detail->setObjectName(QStringLiteral("detail"));
-        detail->setWordWrap(true);
+        status_ = new QLabel(QStringLiteral("Latest key not checked"), card);
+        status_->setObjectName(QStringLiteral("status"));
+        detail_ = new QLabel(
+            QStringLiteral("Check the MakeMKV forum for the currently "
+                           "published beta key."), card);
+        detail_->setObjectName(QStringLiteral("detail"));
+        detail_->setWordWrap(true);
+        keyField_ = new QLineEdit(card);
+        keyField_->setObjectName(QStringLiteral("keyValue"));
+        keyField_->setReadOnly(true);
+        keyField_->setVisible(false);
         cardLayout->addWidget(section);
-        cardLayout->addWidget(status);
-        cardLayout->addWidget(detail);
+        cardLayout->addWidget(status_);
+        cardLayout->addWidget(detail_);
+        cardLayout->addWidget(keyField_);
         layout->addWidget(card);
 
-        auto *updateButton = new QPushButton(
-            QStringLiteral("Check for updates"), root);
-        updateButton->setEnabled(false);
-        layout->addWidget(updateButton);
+        checkButton_ = new QPushButton(
+            QStringLiteral("Check for latest key"), root);
+        layout->addWidget(checkButton_);
         layout->addStretch(1);
 
         auto *platforms = new QLabel(
@@ -108,7 +126,66 @@ public:
         layout->addWidget(platforms);
 
         setCentralWidget(root);
+
+        connect(checkButton_, &QPushButton::clicked,
+                this, [this] { checkForKey(); });
     }
+
+private:
+    void checkForKey() {
+        checkButton_->setEnabled(false);
+        checkButton_->setText(QStringLiteral("Checking…"));
+        status_->setText(QStringLiteral("Checking the MakeMKV forum…"));
+        detail_->setText(
+            QStringLiteral("Looking for the latest published beta key."));
+        keyField_->clear();
+        keyField_->setVisible(false);
+
+        QNetworkRequest request(QUrl(QStringLiteral(
+            "https://forum.makemkv.com/forum/viewtopic.php?f=5&t=1053")));
+        request.setHeader(QNetworkRequest::UserAgentHeader,
+                          QStringLiteral("MakeMKV-AutoKey/0.1"));
+        auto *reply = networkManager_->get(request);
+        connect(reply, &QNetworkReply::finished, this, [this, reply] {
+            const auto error = reply->error();
+            const auto errorText = reply->errorString();
+            const auto html = QString::fromUtf8(reply->readAll());
+            reply->deleteLater();
+
+            checkButton_->setEnabled(true);
+            checkButton_->setText(QStringLiteral("Check for latest key"));
+
+            if (error != QNetworkReply::NoError) {
+                status_->setText(QStringLiteral("Could not retrieve the key"));
+                detail_->setText(errorText);
+                return;
+            }
+
+            static const QRegularExpression keyPattern(
+                QStringLiteral("T-[A-Za-z0-9_]{50,100}"));
+            const auto match = keyPattern.match(html);
+            if (!match.hasMatch()) {
+                status_->setText(QStringLiteral("No beta key found"));
+                detail_->setText(QStringLiteral(
+                    "The forum page loaded, but no key in the expected "
+                    "format was found."));
+                return;
+            }
+
+            keyField_->setText(match.captured(0));
+            keyField_->setVisible(true);
+            status_->setText(QStringLiteral("Current beta key found"));
+            detail_->setText(QStringLiteral(
+                "This key is published on the MakeMKV forum. Applying it "
+                "to this computer comes next."));
+        });
+    }
+
+    QNetworkAccessManager *networkManager_;
+    QLabel *status_ = nullptr;
+    QLabel *detail_ = nullptr;
+    QLineEdit *keyField_ = nullptr;
+    QPushButton *checkButton_ = nullptr;
 };
 
 }  // namespace

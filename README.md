@@ -6,7 +6,7 @@ MakeMKV-AutoKey helps keep your MakeMKV beta key up to date. The beta key change
 
 ## ✨ Features
 
-- 🔄 Planned: check for and apply the latest MakeMKV beta key when it becomes available.
+- 🔄 Fetch the currently published MakeMKV beta key; applying it is planned for a later step.
 - 🌍 Planned to run on Windows, Linux, and macOS.
 - 💚 100% open source under the [MIT License](LICENSE).
 
