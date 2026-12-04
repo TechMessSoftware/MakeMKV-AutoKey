@@ -1,8 +1,10 @@
 #include <QApplication>
+#include <QAction>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDate>
 #include <QDateTime>
+#include <QCloseEvent>
 #include <QColor>
 #include <QDir>
 #include <QFileDialog>
@@ -15,6 +17,7 @@
 #include <QLocale>
 #include <QMainWindow>
 #include <QMessageBox>
+#include <QMenu>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
@@ -23,6 +26,7 @@
 #include <QPixmap>
 #include <QRegularExpression>
 #include <QSettings>
+#include <QSignalBlocker>
 #include <QSystemTrayIcon>
 #include <QTabWidget>
 #include <QTextDocument>
@@ -33,6 +37,7 @@
 #include <QIcon>
 
 #include "key_store.h"
+#include "startup_manager.h"
 
 namespace {
 
@@ -207,6 +212,23 @@ public:
         scheduleLayout->addLayout(intervalRow);
         settingsLayout->addWidget(scheduleCard);
 
+        auto *backgroundCard = new QFrame(settingsPage);
+        backgroundCard->setObjectName(QStringLiteral("statusCard"));
+        auto *backgroundLayout = new QVBoxLayout(backgroundCard);
+        backgroundLayout->setContentsMargins(20, 18, 20, 18);
+        backgroundLayout->setSpacing(10);
+        auto *backgroundTitle = new QLabel(QStringLiteral("Background"),
+                                           backgroundCard);
+        backgroundTitle->setObjectName(QStringLiteral("status"));
+        launchAtStartupCheckBox_ = new QCheckBox(
+            QStringLiteral("Start with system"), backgroundCard);
+        closeToTrayCheckBox_ = new QCheckBox(
+            QStringLiteral("Keep running when closed"), backgroundCard);
+        backgroundLayout->addWidget(backgroundTitle);
+        backgroundLayout->addWidget(launchAtStartupCheckBox_);
+        backgroundLayout->addWidget(closeToTrayCheckBox_);
+        settingsLayout->addWidget(backgroundCard);
+
         auto *locationCard = new QFrame(settingsPage);
         locationCard->setObjectName(QStringLiteral("statusCard"));
         auto *locationLayout = new QVBoxLayout(locationCard);
@@ -268,6 +290,16 @@ public:
         autoCheckBox_->setChecked(
             preferences.value(QStringLiteral("automaticChecksEnabled"), true)
                 .toBool());
+        launchAtStartupCheckBox_->setChecked(StartupManager::isEnabled());
+        closeToTrayCheckBox_->setChecked(
+            preferences.value(QStringLiteral("closeToTrayEnabled"), false)
+                .toBool());
+        const bool trayAvailable = QSystemTrayIcon::isSystemTrayAvailable();
+        closeToTrayCheckBox_->setEnabled(trayAvailable);
+        if (!trayAvailable) {
+            closeToTrayCheckBox_->setToolTip(
+                QStringLiteral("A system tray is not available."));
+        }
         autoApplyCheckBox_->setChecked(
             preferences.value(QStringLiteral("automaticApplyEnabled"), false)
                 .toBool());
@@ -277,6 +309,22 @@ public:
             preferences.value(QStringLiteral("checkIntervalHours"), 24).toInt();
         const int intervalIndex = scheduleInterval_->findData(intervalHours);
         scheduleInterval_->setCurrentIndex(intervalIndex >= 0 ? intervalIndex : 2);
+        connect(launchAtStartupCheckBox_, &QCheckBox::toggled,
+                this, [this](bool enabled) {
+                    QString error;
+                    if (!StartupManager::setEnabled(enabled, &error)) {
+                        const QSignalBlocker blocker(launchAtStartupCheckBox_);
+                        launchAtStartupCheckBox_->setChecked(!enabled);
+                        QMessageBox::warning(
+                            this, QStringLiteral("Startup setting not changed"),
+                            error);
+                    }
+                });
+        connect(closeToTrayCheckBox_, &QCheckBox::toggled,
+                this, [](bool enabled) {
+                    QSettings settings;
+                    settings.setValue(QStringLiteral("closeToTrayEnabled"), enabled);
+                });
         connect(autoApplyCheckBox_, &QCheckBox::toggled,
                 this, [](bool enabled) {
                     QSettings settings;
@@ -304,6 +352,27 @@ public:
             trayIcon_ = new QSystemTrayIcon(
                 appIcon, this);
             trayIcon_->setToolTip(QStringLiteral("MakeMKV AutoKey"));
+            auto *trayMenu = new QMenu(this);
+            auto *showAction = trayMenu->addAction(QStringLiteral("Open"));
+            connect(showAction, &QAction::triggered, this, [this] {
+                showNormal();
+                raise();
+                activateWindow();
+            });
+            trayMenu->addSeparator();
+            auto *quitAction = trayMenu->addAction(QStringLiteral("Quit"));
+            connect(quitAction, &QAction::triggered,
+                    qApp, &QApplication::quit);
+            trayIcon_->setContextMenu(trayMenu);
+            connect(trayIcon_, &QSystemTrayIcon::activated, this,
+                    [this](QSystemTrayIcon::ActivationReason reason) {
+                        if (reason == QSystemTrayIcon::Trigger ||
+                            reason == QSystemTrayIcon::DoubleClick) {
+                            showNormal();
+                            raise();
+                            activateWindow();
+                        }
+                    });
             trayIcon_->show();
         }
         updateDestinationLabel();
@@ -313,6 +382,17 @@ public:
                 checkForKey(true);
             }
         });
+    }
+
+protected:
+    void closeEvent(QCloseEvent *event) override {
+        if (closeToTrayCheckBox_ && closeToTrayCheckBox_->isChecked() &&
+            trayIcon_ && QSystemTrayIcon::isSystemTrayAvailable()) {
+            hide();
+            event->ignore();
+            return;
+        }
+        QMainWindow::closeEvent(event);
     }
 
 private:
@@ -553,6 +633,8 @@ private:
     QPushButton *chooseFolderButton_ = nullptr;
     QCheckBox *autoCheckBox_ = nullptr;
     QCheckBox *autoApplyCheckBox_ = nullptr;
+    QCheckBox *launchAtStartupCheckBox_ = nullptr;
+    QCheckBox *closeToTrayCheckBox_ = nullptr;
     QComboBox *scheduleInterval_ = nullptr;
     QTimer *autoCheckTimer_ = nullptr;
     QSystemTrayIcon *trayIcon_ = nullptr;
@@ -584,6 +666,11 @@ int main(int argc, char *argv[]) {
     application.setWindowIcon(appIcon);
 
     MainWindow window(appIcon);
-    window.show();
+    const bool startHidden = application.arguments().contains(
+                                 QStringLiteral("--background")) &&
+                             QSystemTrayIcon::isSystemTrayAvailable();
+    if (!startHidden) {
+        window.show();
+    }
     return application.exec();
 }

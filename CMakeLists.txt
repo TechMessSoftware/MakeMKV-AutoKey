@@ -17,6 +17,8 @@ qt_add_executable(MakeMKVAutoKey
     src/key_store.cpp
     src/key_store.h
     src/main.cpp
+    src/startup_manager.cpp
+    src/startup_manager.h
     resources/app_assets.qrc
 )
 
