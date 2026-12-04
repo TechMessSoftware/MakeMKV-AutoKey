@@ -2,7 +2,6 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDate>
-#include <QAction>
 #include <QColor>
 #include <QDir>
 #include <QFileDialog>
@@ -12,7 +11,6 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
-#include <QMenuBar>
 #include <QLocale>
 #include <QMainWindow>
 #include <QMessageBox>
@@ -114,8 +112,8 @@ public:
         : networkManager_(new QNetworkAccessManager(this)) {
         setWindowTitle(QStringLiteral("MakeMKV AutoKey"));
         setWindowIcon(appIcon);
-        setMinimumSize(600, 620);
-        resize(620, 700);
+        setMinimumSize(600, 540);
+        resize(620, 600);
 
         auto *root = new QWidget(this);
         auto *layout = new QVBoxLayout(root);
@@ -251,17 +249,6 @@ public:
         aboutLayout->addStretch(1);
         tabs->addTab(aboutPage, QStringLiteral("About"));
         layout->addWidget(tabs, 1);
-
-        auto *navigationMenu = menuBar()->addMenu(QStringLiteral("Navigate"));
-        const auto addPageAction = [navigationMenu, tabs](const QString &label,
-                                                          int index) {
-            auto *action = navigationMenu->addAction(label);
-            QObject::connect(action, &QAction::triggered, tabs,
-                             [tabs, index] { tabs->setCurrentIndex(index); });
-        };
-        addPageAction(QStringLiteral("Home"), 0);
-        addPageAction(QStringLiteral("Settings"), 1);
-        addPageAction(QStringLiteral("About"), 2);
 
         setCentralWidget(root);
 
