@@ -22,6 +22,8 @@
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QPalette>
+#include <QPainter>
+#include <QPen>
 #include <QPushButton>
 #include <QPixmap>
 #include <QRegularExpression>
@@ -113,6 +115,20 @@ constexpr auto kStyleSheet = R"(
         padding: 8px;
     }
 )";
+
+QPixmap makeKeyIcon(const QColor &color) {
+    QPixmap icon(26, 26);
+    icon.fill(Qt::transparent);
+    QPainter painter(&icon);
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setPen(QPen(color, 2.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    painter.setBrush(Qt::NoBrush);
+    painter.drawEllipse(QRectF(2.5, 2.5, 10, 10));
+    painter.drawLine(QPointF(10, 10), QPointF(22, 22));
+    painter.drawLine(QPointF(14, 14), QPointF(11, 17));
+    painter.drawLine(QPointF(18, 18), QPointF(15, 21));
+    return icon;
+}
 
 bool isMakeMKVInstalled() {
 #if defined(Q_OS_WIN)
@@ -212,8 +228,16 @@ public:
         keyField_->setObjectName(QStringLiteral("keyValue"));
         keyField_->setReadOnly(true);
         keyField_->setVisible(false);
+        auto *statusRow = new QHBoxLayout();
+        statusIcon_ = new QLabel(statusCard);
+        statusIcon_->setFixedSize(28, 28);
+        statusIcon_->setAlignment(Qt::AlignCenter);
+        statusIcon_->setPixmap(makeKeyIcon(QColor(QStringLiteral("#1769aa"))));
+        status_->setAlignment(Qt::AlignVCenter | Qt::AlignLeft);
+        statusRow->addWidget(statusIcon_);
+        statusRow->addWidget(status_, 1);
         statusLayout->addWidget(section);
-        statusLayout->addWidget(status_);
+        statusLayout->addLayout(statusRow);
         statusLayout->addWidget(detail_);
         statusLayout->addWidget(lastCheckedLabel_);
         statusLayout->addWidget(lastPulledLabel_);
@@ -485,6 +509,7 @@ private:
         checkButton_->setEnabled(false);
         checkButton_->setText(QStringLiteral("Checking…"));
         status_->setStyleSheet(QString{});
+        statusIcon_->setPixmap(makeKeyIcon(QColor(QStringLiteral("#1769aa"))));
         status_->setText(QStringLiteral("Checking…"));
         detail_->setText(QStringLiteral("Fetching the latest beta key."));
         availableKey_.clear();
@@ -604,12 +629,14 @@ private:
         if (installedKey == availableKey_) {
             status_->setText(QStringLiteral("MakeMKV Key is up to date ✓"));
             status_->setStyleSheet(QStringLiteral("color: #238636;"));
+            statusIcon_->setPixmap(makeKeyIcon(QColor(QStringLiteral("#238636"))));
             detail_->setText(publicationNote + expiryDescription);
             applyButton_->setVisible(false);
             return;
         }
 
         status_->setStyleSheet(QString{});
+        statusIcon_->setPixmap(makeKeyIcon(QColor(QStringLiteral("#1769aa"))));
         status_->setText(QStringLiteral("A new beta key is available"));
         detail_->setText(publicationNote + expiryDescription);
         applyButton_->setVisible(true);
@@ -711,6 +738,7 @@ private:
 
     QNetworkAccessManager *networkManager_;
     QLabel *status_ = nullptr;
+    QLabel *statusIcon_ = nullptr;
     QLabel *detail_ = nullptr;
     QLabel *lastCheckedLabel_ = nullptr;
     QLabel *lastPulledLabel_ = nullptr;
