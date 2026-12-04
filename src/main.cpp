@@ -1,4 +1,5 @@
 #include <QApplication>
+#include <QDate>
 #include <QColor>
 #include <QDir>
 #include <QFileDialog>
@@ -8,6 +9,7 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
+#include <QLocale>
 #include <QMainWindow>
 #include <QMessageBox>
 #include <QNetworkAccessManager>
@@ -16,6 +18,7 @@
 #include <QPalette>
 #include <QPushButton>
 #include <QRegularExpression>
+#include <QTextDocument>
 #include <QUrl>
 #include <QVBoxLayout>
 #include <QWidget>
@@ -190,9 +193,13 @@ private:
                 return;
             }
 
+            QTextDocument page;
+            page.setHtml(html);
+            const QString pageText = page.toPlainText();
+
             static const QRegularExpression keyPattern(
                 QStringLiteral("T-[A-Za-z0-9_]{50,100}"));
-            const auto match = keyPattern.match(html);
+            const auto match = keyPattern.match(pageText);
             if (!match.hasMatch()) {
                 status_->setText(QStringLiteral("No beta key found"));
                 detail_->setText(QStringLiteral(
@@ -204,6 +211,23 @@ private:
             keyField_->setText(match.captured(0));
             keyField_->setVisible(true);
             availableKey_ = match.captured(0);
+            static const QRegularExpression expiryPattern(
+                QStringLiteral("valid\\s+until\\s+end\\s+of\\s+([A-Za-z]+)\\s+(\\d{4})"),
+                QRegularExpression::CaseInsensitiveOption);
+            const auto expiryMatch = expiryPattern.match(pageText);
+            expiryDate_ = {};
+            if (expiryMatch.hasMatch()) {
+                const QString monthAndYear = expiryMatch.captured(1) +
+                                             QLatin1Char(' ') +
+                                             expiryMatch.captured(2);
+                const QDate month =
+                    QLocale(QLocale::English, QLocale::UnitedStates)
+                        .toDate(monthAndYear, QStringLiteral("MMMM yyyy"));
+                if (month.isValid()) {
+                    expiryDate_ = QDate(month.year(), month.month(),
+                                        month.daysInMonth());
+                }
+            }
             refreshInstalledKeyStatus();
         });
     }
@@ -225,22 +249,39 @@ private:
             return;
         }
 
+        const QString expiryDescription = expiryDate_.isValid()
+                                              ? QStringLiteral("Valid until %1. ")
+                                                    .arg(QLocale(QLocale::English).toString(
+                                                        expiryDate_,
+                                                        QStringLiteral("d MMMM yyyy")))
+                                              : QStringLiteral("The validity date "
+                                                               "could not be read. ");
+        if (expiryDate_.isValid() && expiryDate_ < QDate::currentDate()) {
+            status_->setText(QStringLiteral("The published key has expired"));
+            detail_->setText(expiryDescription +
+                             QStringLiteral("It will not be applied."));
+            applyButton_->setVisible(false);
+            return;
+        }
+
         if (installedKey == availableKey_) {
             status_->setText(QStringLiteral("MakeMKV is up to date"));
-            detail_->setText(QStringLiteral(
-                "The latest published beta key is already installed."));
+            detail_->setText(expiryDescription +
+                             QStringLiteral("The latest published beta key "
+                                            "is already installed."));
             applyButton_->setVisible(false);
             return;
         }
 
         status_->setText(QStringLiteral("A new beta key is available"));
-        detail_->setText(installedKey.isEmpty()
-                             ? QStringLiteral("No beta key is currently "
-                                              "configured. Apply the key shown "
-                                              "above to the target below.")
-                             : QStringLiteral("The installed key differs from "
-                                              "the key shown above. Review the "
-                                              "target below, then apply it.") );
+        detail_->setText(
+            expiryDescription +
+            (installedKey.isEmpty()
+                 ? QStringLiteral("No beta key is currently configured. "
+                                  "Apply the key shown above to the target below.")
+                 : QStringLiteral("The installed key differs from the key "
+                                  "shown above. Review the target below, then "
+                                  "apply it.")));
         applyButton_->setVisible(true);
         applyButton_->setEnabled(true);
     }
@@ -266,6 +307,11 @@ private:
 
     void applyLatestKey() {
         if (availableKey_.isEmpty()) {
+            return;
+        }
+        if (expiryDate_.isValid() && expiryDate_ < QDate::currentDate()) {
+            status_->setText(QStringLiteral("The published key has expired"));
+            applyButton_->setVisible(false);
             return;
         }
 
@@ -306,6 +352,7 @@ private:
     QPushButton *applyButton_ = nullptr;
     QPushButton *chooseFolderButton_ = nullptr;
     QString availableKey_;
+    QDate expiryDate_;
 };
 
 }  // namespace
