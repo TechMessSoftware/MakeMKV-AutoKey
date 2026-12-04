@@ -538,15 +538,15 @@ private:
         detail_->setText(expiryDescription);
         applyButton_->setVisible(true);
         applyButton_->setEnabled(true);
-        if (autoApplyCheckBox_->isChecked()) {
-            applyLatestKey(true);
-        }
-        if (notifyIfNew) {
+        const bool appliedAutomatically = autoApplyCheckBox_->isChecked()
+                                              ? applyLatestKey(true)
+                                              : false;
+        if (notifyIfNew && !appliedAutomatically) {
             notifyNewKey();
         }
     }
 
-    void notifyNewKey() {
+    void notifyNewKey(bool applied = false) {
         if (!trayIcon_ || !QSystemTrayIcon::isSystemTrayAvailable()) {
             return;
         }
@@ -557,8 +557,11 @@ private:
             return;
         }
         trayIcon_->showMessage(
-            QStringLiteral("New MakeMKV beta key available"),
-            QStringLiteral("Open MakeMKV AutoKey to see the latest key status."),
+            applied ? QStringLiteral("MakeMKV beta key updated")
+                    : QStringLiteral("New MakeMKV beta key available"),
+            applied
+                ? QStringLiteral("Restart MakeMKV if it was already open.")
+                : QStringLiteral("Open MakeMKV AutoKey to see the latest key status."),
             QSystemTrayIcon::Information, 10000);
         preferences.setValue(QStringLiteral("lastNotifiedKey"), availableKey_);
     }
@@ -582,14 +585,14 @@ private:
         }
     }
 
-    void applyLatestKey(bool automatic = false) {
+    bool applyLatestKey(bool automatic = false) {
         if (availableKey_.isEmpty()) {
-            return;
+            return false;
         }
         if (expiryDate_.isValid() && expiryDate_ < QDate::currentDate()) {
             status_->setText(QStringLiteral("The published key has expired"));
             applyButton_->setVisible(false);
-            return;
+            return false;
         }
 
         if (!automatic) {
@@ -600,7 +603,7 @@ private:
                     .arg(KeyStore::destination()),
                 QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
             if (answer != QMessageBox::Yes) {
-                return;
+                return false;
             }
         }
 
@@ -610,16 +613,24 @@ private:
                                  ? QStringLiteral("Key saved, but not verified")
                                  : QStringLiteral("Could not apply the beta key"));
             detail_->setText(result.message);
-            return;
+            return false;
         }
 
         status_->setText(QStringLiteral("Beta key applied"));
+        const QString restartReminder =
+            QStringLiteral("Restart MakeMKV if it was already open.");
         detail_->setText(result.backupPath.isEmpty()
-                             ? result.message
-                             : QStringLiteral("%1 Backup saved to %2")
-                                   .arg(result.message, result.backupPath));
+                             ? QStringLiteral("%1 %2")
+                                   .arg(result.message, restartReminder)
+                             : QStringLiteral("%1 %2 Backup saved to %3")
+                                   .arg(result.message, restartReminder,
+                                        result.backupPath));
         applyButton_->setEnabled(false);
         applyButton_->setVisible(false);
+        if (automatic) {
+            notifyNewKey(true);
+        }
+        return true;
     }
 
     QNetworkAccessManager *networkManager_;
