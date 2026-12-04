@@ -1,5 +1,6 @@
 <RCC>
   <qresource prefix="/branding">
     <file alias="app_icon.png">../assets/app_icon.png</file>
+    <file alias="logo.svg">../assets/logo.svg</file>
   </qresource>
 </RCC>

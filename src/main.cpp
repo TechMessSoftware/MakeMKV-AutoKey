@@ -20,6 +20,8 @@
 #include <QPalette>
 #include <QPushButton>
 #include <QPixmap>
+#include <QPainter>
+#include <QSvgRenderer>
 #include <QRegularExpression>
 #include <QSettings>
 #include <QSystemTrayIcon>
@@ -90,35 +92,26 @@ public:
         : networkManager_(new QNetworkAccessManager(this)) {
         setWindowTitle(QStringLiteral("MakeMKV AutoKey"));
         setWindowIcon(appIcon);
-        setMinimumSize(520, 480);
-        resize(600, 560);
+        setMinimumSize(600, 560);
+        resize(600, 620);
 
         auto *root = new QWidget(this);
         auto *layout = new QVBoxLayout(root);
         layout->setContentsMargins(32, 30, 32, 24);
         layout->setSpacing(12);
 
-        auto *brandRow = new QHBoxLayout();
-        auto *mark = new QLabel(root);
-        mark->setFixedSize(68, 68);
-        const QPixmap markPixmap(QStringLiteral(":/branding/app_icon.png"));
-        mark->setPixmap(markPixmap.scaled(
-            mark->size(), Qt::KeepAspectRatio, Qt::SmoothTransformation));
-        mark->setScaledContents(false);
-        auto *brandText = new QVBoxLayout();
-        auto *title = new QLabel(QStringLiteral("MakeMKV AutoKey"), root);
-        title->setObjectName(QStringLiteral("title"));
-        auto *subtitle = new QLabel(
-            QStringLiteral("Keep your MakeMKV beta key up to date."), root);
-        subtitle->setObjectName(QStringLiteral("subtitle"));
-        brandText->addStretch(1);
-        brandText->addWidget(title);
-        brandText->addWidget(subtitle);
-        brandText->addStretch(1);
-        brandRow->addWidget(mark);
-        brandRow->addLayout(brandText);
-        brandRow->addStretch(1);
-        layout->addLayout(brandRow);
+        auto *brand = new QLabel(root);
+        brand->setFixedSize(536, 125);
+        QPixmap logoPixmap(brand->size());
+        logoPixmap.fill(Qt::transparent);
+        QSvgRenderer logoRenderer(QStringLiteral(":/branding/logo.svg"));
+        if (logoRenderer.isValid()) {
+            QPainter painter(&logoPixmap);
+            logoRenderer.render(&painter, QRectF(0, 0, logoPixmap.width(), logoPixmap.height()));
+        }
+        brand->setPixmap(logoPixmap);
+        brand->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+        layout->addWidget(brand, 0, Qt::AlignHCenter);
         layout->addSpacing(14);
 
         auto *card = new QFrame(root);
