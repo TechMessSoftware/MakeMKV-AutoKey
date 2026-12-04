@@ -602,7 +602,7 @@ private:
                                             ? QStringLiteral("Published key changed. ")
                                             : QString{};
         if (installedKey == availableKey_) {
-            status_->setText(QStringLiteral("✓ MakeMKV is up to date"));
+            status_->setText(QStringLiteral("MakeMKV Key is up to date ✓"));
             status_->setStyleSheet(QStringLiteral("color: #238636;"));
             detail_->setText(publicationNote + expiryDescription);
             applyButton_->setVisible(false);
