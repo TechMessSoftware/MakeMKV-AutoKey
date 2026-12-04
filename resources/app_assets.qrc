@@ -3,4 +3,9 @@
     <file alias="app_icon.png">../assets/app_icon.png</file>
     <file alias="banner.png">../assets/makemkv-autokey-banner.png</file>
   </qresource>
+  <qresource prefix="/icons">
+    <file alias="key.png">../assets/key-icon.png</file>
+    <file alias="globe.png">../assets/globe-icon.png</file>
+    <file alias="github.png">../assets/github-icon.png</file>
+  </qresource>
 </RCC>
