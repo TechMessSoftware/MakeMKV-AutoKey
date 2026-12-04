@@ -9,11 +9,12 @@ MakeMKV-AutoKey helps keep your MakeMKV beta key up to date. The beta key change
 ## ✨ Features
 
 - 🔎 Compare the published key with the one currently installed and show its expiry date.
-- 🛡️ Apply a key after confirmation, backing up the existing settings first.
-- ⏱️ Check on launch and at a chosen 6, 12, or 24 hour interval while the app is open.
+- 🛡️ Apply keys with confirmation or opt-in automatic updates, with backup and read-back verification.
+- ⏱️ Check on launch or manually, and store the last key pulled to detect changes.
 - 🔔 Show a system-tray notification when a new key is available, where supported.
 - 🌍 Planned to run on Windows, Linux, and macOS.
 - 💚 100% open source under the [MIT License](LICENSE).
+- 📥 Detect MakeMKV and link to the official installer or Linux setup guide if it is missing.
 
 ## 💻 Platforms (planned)
 
@@ -21,7 +22,7 @@ MakeMKV-AutoKey helps keep your MakeMKV beta key up to date. The beta key change
 
 This is a ground-up redesign of the original Windows-only project. On Windows, the key is stored in the MakeMKV registry settings. On macOS and Linux, it is written to MakeMKV's `settings.conf`; use **Choose folder** if MakeMKV uses a custom settings directory. Existing settings are backed up before they are changed.
 
-Automatic checks run only while MakeMKV AutoKey is open. When enabled, the app checks immediately on launch, then repeats at the selected interval.
+When enabled, the app checks once on launch. It stores the last published key and check time locally; you can also check manually at any time.
 
 ## 🧑‍💻 Run locally
 
