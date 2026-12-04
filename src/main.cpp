@@ -464,7 +464,7 @@ public:
         websiteIcon->setFixedSize(24, 24);
         websiteIcon->setPixmap(makeGlobeIcon(QColor(QStringLiteral("#1769aa"))));
         auto *websiteLink = new QLabel(
-            QStringLiteral("<a href=\"https://techmess.com\">techmess.com</a>"),
+            QStringLiteral("<a href=\"https://techmess.net\">techmess.net</a>"),
             aboutCard);
         websiteLink->setOpenExternalLinks(true);
         websiteRow->addWidget(websiteIcon);
@@ -476,7 +476,7 @@ public:
         githubIcon->setPixmap(makeGithubIcon(QColor(QStringLiteral("#17212b"))));
         auto *githubLink = new QLabel(
             QStringLiteral("<a href=\"https://github.com/TechMessSoftware/MakeMKV-AutoKey\">"
-                           "GitHub project</a>"),
+                           "GitHub Repo</a>"),
             aboutCard);
         githubLink->setOpenExternalLinks(true);
         githubRow->addWidget(githubIcon);
