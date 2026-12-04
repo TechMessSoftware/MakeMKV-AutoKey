@@ -23,8 +23,13 @@ qt_add_executable(MakeMKVAutoKey
 target_link_libraries(MakeMKVAutoKey PRIVATE Qt6::Network Qt6::Widgets)
 target_compile_definitions(MakeMKVAutoKey PRIVATE APP_VERSION=\"${PROJECT_VERSION}\")
 
+set(MAKEMKVAUTOKEY_OUTPUT_NAME "MakeMKV-AutoKey")
+if(WIN32)
+    set(MAKEMKVAUTOKEY_OUTPUT_NAME "MakeMKV-AutoKey-${PROJECT_VERSION}")
+endif()
+
 set_target_properties(MakeMKVAutoKey PROPERTIES
-    OUTPUT_NAME "MakeMKV-AutoKey"
+    OUTPUT_NAME "${MAKEMKVAUTOKEY_OUTPUT_NAME}"
     MACOSX_BUNDLE TRUE
     WIN32_EXECUTABLE TRUE
 )

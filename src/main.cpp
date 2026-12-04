@@ -214,7 +214,8 @@ class MainWindow final : public QMainWindow {
 public:
     explicit MainWindow(const QIcon &appIcon)
         : networkManager_(new QNetworkAccessManager(this)) {
-        setWindowTitle(QStringLiteral("MakeMKV AutoKey"));
+        setWindowTitle(QStringLiteral("MakeMKV AutoKey %1")
+                            .arg(QStringLiteral(APP_VERSION)));
         setWindowIcon(appIcon);
         setMinimumSize(600, 540);
         resize(620, 600);
