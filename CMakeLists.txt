@@ -35,6 +35,8 @@ if(WIN32)
     enable_language(RC)
     configure_file(resources/windows_icon.rc.in
                    ${CMAKE_CURRENT_BINARY_DIR}/windows_icon.rc @ONLY)
+    set_source_files_properties(${CMAKE_CURRENT_BINARY_DIR}/windows_icon.rc
+        PROPERTIES OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/assets/app_icon.ico")
     target_sources(MakeMKVAutoKey PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/windows_icon.rc)
 endif()
 
