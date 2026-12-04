@@ -250,8 +250,12 @@ private:
         status_->setText(QStringLiteral("Checking the MakeMKV forum…"));
         detail_->setText(
             QStringLiteral("Looking for the latest published beta key."));
+        availableKey_.clear();
+        expiryDate_ = {};
         keyField_->clear();
         keyField_->setVisible(false);
+        applyButton_->setEnabled(false);
+        applyButton_->setVisible(false);
 
         QNetworkRequest request(QUrl(QStringLiteral(
             "https://forum.makemkv.com/forum/viewtopic.php?f=5&t=1053")));
