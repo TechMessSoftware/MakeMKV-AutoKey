@@ -18,7 +18,6 @@
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QPalette>
-#include <QPainter>
 #include <QPushButton>
 #include <QPixmap>
 #include <QRegularExpression>
@@ -30,7 +29,6 @@
 #include <QVBoxLayout>
 #include <QWidget>
 #include <QIcon>
-#include <QSvgRenderer>
 
 #include "key_store.h"
 
@@ -103,13 +101,9 @@ public:
         auto *brandRow = new QHBoxLayout();
         auto *mark = new QLabel(root);
         mark->setFixedSize(68, 68);
-        QPixmap markPixmap(mark->size());
-        markPixmap.fill(Qt::transparent);
-        QSvgRenderer markRenderer(QStringLiteral(":/branding/app_icon.svg"));
-        QPainter markPainter(&markPixmap);
-        markRenderer.render(&markPainter, QRectF(0, 0, 68, 68));
-        markPainter.end();
-        mark->setPixmap(markPixmap);
+        const QPixmap markPixmap(QStringLiteral(":/branding/app_icon.png"));
+        mark->setPixmap(markPixmap.scaled(
+            mark->size(), Qt::KeepAspectRatio, Qt::SmoothTransformation));
         mark->setScaledContents(false);
         auto *brandText = new QVBoxLayout();
         auto *title = new QLabel(QStringLiteral("MakeMKV AutoKey"), root);
@@ -505,13 +499,7 @@ int main(int argc, char *argv[]) {
     application.setPalette(palette);
     application.setStyleSheet(QString::fromUtf8(kStyleSheet));
 
-    QSvgRenderer iconRenderer(QStringLiteral(":/branding/app_icon.svg"));
-    QPixmap iconPixmap(256, 256);
-    iconPixmap.fill(Qt::transparent);
-    QPainter iconPainter(&iconPixmap);
-    iconRenderer.render(&iconPainter, QRectF(0, 0, 256, 256));
-    iconPainter.end();
-    const QIcon appIcon(iconPixmap);
+    const QIcon appIcon(QStringLiteral(":/branding/app_icon.png"));
     application.setWindowIcon(appIcon);
 
     MainWindow window(appIcon);
