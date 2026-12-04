@@ -493,6 +493,7 @@ public:
             preferences.value(QStringLiteral("lastPulledKeyAt")).toDateTime());
         restoreAppUpdateDetails(preferences);
         QTimer::singleShot(0, this, [this] {
+            checkForKey();
             checkForAppUpdates();
         });
     }
