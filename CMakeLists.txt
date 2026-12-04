@@ -11,6 +11,8 @@ find_package(Qt6 6.5 REQUIRED COMPONENTS Network Widgets)
 qt_standard_project_setup()
 
 qt_add_executable(MakeMKVAutoKey
+    src/key_store.cpp
+    src/key_store.h
     src/main.cpp
 )
 

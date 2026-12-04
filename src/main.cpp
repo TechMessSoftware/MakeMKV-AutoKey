@@ -1,10 +1,15 @@
 #include <QApplication>
 #include <QColor>
+#include <QDir>
+#include <QFileDialog>
+#include <QFileInfo>
 #include <QFont>
 #include <QFrame>
+#include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMainWindow>
+#include <QMessageBox>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
@@ -14,6 +19,8 @@
 #include <QUrl>
 #include <QVBoxLayout>
 #include <QWidget>
+
+#include "key_store.h"
 
 namespace {
 
@@ -72,8 +79,8 @@ public:
     MainWindow()
         : networkManager_(new QNetworkAccessManager(this)) {
         setWindowTitle(QStringLiteral("MakeMKV AutoKey"));
-        setMinimumSize(480, 360);
-        resize(560, 410);
+        setMinimumSize(500, 410);
+        resize(600, 500);
 
         auto *root = new QWidget(this);
         auto *layout = new QVBoxLayout(root);
@@ -108,15 +115,34 @@ public:
         keyField_->setObjectName(QStringLiteral("keyValue"));
         keyField_->setReadOnly(true);
         keyField_->setVisible(false);
+
+        destinationLabel_ = new QLabel(card);
+        destinationLabel_->setObjectName(QStringLiteral("detail"));
+        destinationLabel_->setWordWrap(true);
+        auto *destinationRow = new QHBoxLayout();
+        destinationRow->addWidget(destinationLabel_, 1);
+        chooseFolderButton_ = new QPushButton(
+            QStringLiteral("Choose folder…"), card);
+#if defined(Q_OS_WIN)
+        chooseFolderButton_->setVisible(false);
+#else
+        connect(chooseFolderButton_, &QPushButton::clicked,
+                this, [this] { chooseSettingsFolder(); });
+#endif
+        destinationRow->addWidget(chooseFolderButton_);
         cardLayout->addWidget(section);
         cardLayout->addWidget(status_);
         cardLayout->addWidget(detail_);
         cardLayout->addWidget(keyField_);
+        cardLayout->addLayout(destinationRow);
         layout->addWidget(card);
 
         checkButton_ = new QPushButton(
             QStringLiteral("Check for latest key"), root);
         layout->addWidget(checkButton_);
+        applyButton_ = new QPushButton(QStringLiteral("Apply latest key"), root);
+        applyButton_->setVisible(false);
+        layout->addWidget(applyButton_);
         layout->addStretch(1);
 
         auto *platforms = new QLabel(
@@ -129,6 +155,9 @@ public:
 
         connect(checkButton_, &QPushButton::clicked,
                 this, [this] { checkForKey(); });
+        connect(applyButton_, &QPushButton::clicked,
+                this, [this] { applyLatestKey(); });
+        updateDestinationLabel();
     }
 
 private:
@@ -174,18 +203,109 @@ private:
 
             keyField_->setText(match.captured(0));
             keyField_->setVisible(true);
-            status_->setText(QStringLiteral("Current beta key found"));
-            detail_->setText(QStringLiteral(
-                "This key is published on the MakeMKV forum. Applying it "
-                "to this computer comes next."));
+            availableKey_ = match.captured(0);
+            refreshInstalledKeyStatus();
         });
+    }
+
+    void updateDestinationLabel() {
+        const QString target = KeyStore::destination();
+        destinationLabel_->setText(
+            QStringLiteral("Will update: %1").arg(target));
+    }
+
+    void refreshInstalledKeyStatus() {
+        updateDestinationLabel();
+        QString error;
+        const QString installedKey = KeyStore::currentKey(&error);
+        if (!error.isEmpty()) {
+            status_->setText(QStringLiteral("Could not read the installed key"));
+            detail_->setText(error);
+            applyButton_->setVisible(false);
+            return;
+        }
+
+        if (installedKey == availableKey_) {
+            status_->setText(QStringLiteral("MakeMKV is up to date"));
+            detail_->setText(QStringLiteral(
+                "The latest published beta key is already installed."));
+            applyButton_->setVisible(false);
+            return;
+        }
+
+        status_->setText(QStringLiteral("A new beta key is available"));
+        detail_->setText(installedKey.isEmpty()
+                             ? QStringLiteral("No beta key is currently "
+                                              "configured. Apply the key shown "
+                                              "above to the target below.")
+                             : QStringLiteral("The installed key differs from "
+                                              "the key shown above. Review the "
+                                              "target below, then apply it.") );
+        applyButton_->setVisible(true);
+        applyButton_->setEnabled(true);
+    }
+
+    void chooseSettingsFolder() {
+        const QString currentPath = KeyStore::settingsFilePath();
+        const QString initialDirectory = currentPath.isEmpty()
+                                             ? QDir::homePath()
+                                             : QFileInfo(currentPath).absolutePath();
+        const QString selectedDirectory = QFileDialog::getExistingDirectory(
+            this, QStringLiteral("Choose MakeMKV settings folder"),
+            initialDirectory);
+        if (selectedDirectory.isEmpty()) {
+            return;
+        }
+
+        KeyStore::setSettingsDirectory(selectedDirectory);
+        updateDestinationLabel();
+        if (!availableKey_.isEmpty()) {
+            refreshInstalledKeyStatus();
+        }
+    }
+
+    void applyLatestKey() {
+        if (availableKey_.isEmpty()) {
+            return;
+        }
+
+        const auto answer = QMessageBox::question(
+            this, QStringLiteral("Apply MakeMKV beta key"),
+            QStringLiteral("This will update:\n\n%1\n\n"
+                           "An existing app_Key value or settings.conf file "
+                           "will be backed up first.")
+                .arg(KeyStore::destination()),
+            QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
+        if (answer != QMessageBox::Yes) {
+            return;
+        }
+
+        const KeyStore::ApplyResult result = KeyStore::apply(availableKey_);
+        if (!result.success) {
+            status_->setText(QStringLiteral("Could not apply the beta key"));
+            detail_->setText(result.message);
+            return;
+        }
+
+        status_->setText(QStringLiteral("Beta key applied"));
+        detail_->setText(result.backupPath.isEmpty()
+                             ? QStringLiteral("The latest key is installed. "
+                                              "There was no existing key to back up.")
+                             : QStringLiteral("The latest key is installed. "
+                                              "Backup saved to %1")
+                                   .arg(result.backupPath));
+        applyButton_->setEnabled(false);
     }
 
     QNetworkAccessManager *networkManager_;
     QLabel *status_ = nullptr;
     QLabel *detail_ = nullptr;
+    QLabel *destinationLabel_ = nullptr;
     QLineEdit *keyField_ = nullptr;
     QPushButton *checkButton_ = nullptr;
+    QPushButton *applyButton_ = nullptr;
+    QPushButton *chooseFolderButton_ = nullptr;
+    QString availableKey_;
 };
 
 }  // namespace
