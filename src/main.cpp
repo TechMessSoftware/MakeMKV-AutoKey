@@ -1,10 +1,7 @@
 #include <QApplication>
-#include <QAction>
-#include <QCheckBox>
 #include <QDate>
 #include <QDateTime>
 #include <QDesktopServices>
-#include <QCloseEvent>
 #include <QColor>
 #include <QDir>
 #include <QFileDialog>
@@ -17,7 +14,6 @@
 #include <QLocale>
 #include <QMainWindow>
 #include <QMessageBox>
-#include <QMenu>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
@@ -29,8 +25,6 @@
 #include <QRegularExpression>
 #include <QSettings>
 #include <QStandardPaths>
-#include <QSignalBlocker>
-#include <QSystemTrayIcon>
 #include <QStringList>
 #include <QTabWidget>
 #include <QTextDocument>
@@ -43,12 +37,10 @@
 #include <QJsonObject>
 #include <QJsonParseError>
 #include <QJsonValue>
-#include <QScrollArea>
 #include <QUrlQuery>
 #include <QUuid>
 
 #include "key_store.h"
-#include "startup_manager.h"
 
 #ifndef APP_VERSION
 #define APP_VERSION "0.1.0"
@@ -253,10 +245,11 @@ public:
         statusLayout->setSpacing(9);
         auto *section = new QLabel(QStringLiteral("BETA KEY"), statusCard);
         section->setObjectName(QStringLiteral("section"));
-        status_ = new QLabel(QStringLiteral("Latest key not checked"), statusCard);
+        status_ = new QLabel(QStringLiteral("Ready when needed"), statusCard);
         status_->setObjectName(QStringLiteral("status"));
-        detail_ = new QLabel(QStringLiteral("Check for the latest published key."),
-                             statusCard);
+        detail_ = new QLabel(
+            QStringLiteral("Open MakeMKV AutoKey when MakeMKV reports that its beta key is invalid."),
+            statusCard);
         detail_->setObjectName(QStringLiteral("detail"));
         detail_->setWordWrap(true);
         lastCheckedLabel_ = new QLabel(QStringLiteral("Last checked: never"),
@@ -315,7 +308,7 @@ public:
 
         auto *actionRow = new QHBoxLayout();
         actionRow->setSpacing(10);
-        checkButton_ = new QPushButton(QStringLiteral("Check for key"), homePage);
+        checkButton_ = new QPushButton(QStringLiteral("Check for latest key"), homePage);
         checkButton_->setObjectName(QStringLiteral("secondary"));
         applyButton_ = new QPushButton(QStringLiteral("Apply key"), homePage);
         applyButton_->setVisible(false);
@@ -329,24 +322,6 @@ public:
         auto *settingsLayout = new QVBoxLayout(settingsPage);
         settingsLayout->setContentsMargins(0, 8, 0, 0);
         settingsLayout->setSpacing(12);
-
-        auto *scheduleCard = new QFrame(settingsPage);
-        scheduleCard->setObjectName(QStringLiteral("statusCard"));
-        auto *scheduleLayout = new QVBoxLayout(scheduleCard);
-        scheduleLayout->setContentsMargins(20, 18, 20, 18);
-        scheduleLayout->setSpacing(10);
-        auto *scheduleTitle = new QLabel(QStringLiteral("Automatic updates"),
-                                         scheduleCard);
-        scheduleTitle->setObjectName(QStringLiteral("status"));
-        autoCheckBox_ = new QCheckBox(QStringLiteral("Check on launch"),
-                                      scheduleCard);
-        autoApplyCheckBox_ = new QCheckBox(
-            QStringLiteral("Apply new keys automatically"), scheduleCard);
-        scheduleLayout->addWidget(scheduleTitle);
-        autoCheckBox_->setText(QStringLiteral("Check for key on launch"));
-        scheduleLayout->addWidget(autoCheckBox_);
-        scheduleLayout->addWidget(autoApplyCheckBox_);
-        settingsLayout->addWidget(scheduleCard);
 
         auto *appUpdateCard = new QFrame(settingsPage);
         appUpdateCard->setObjectName(QStringLiteral("statusCard"));
@@ -386,52 +361,16 @@ public:
         appUpdateLayout->addLayout(appUpdateButtons);
         settingsLayout->addWidget(appUpdateCard);
 
-        auto *backgroundCard = new QFrame(settingsPage);
-        backgroundCard->setObjectName(QStringLiteral("statusCard"));
-        auto *backgroundLayout = new QVBoxLayout(backgroundCard);
-        backgroundLayout->setContentsMargins(20, 18, 20, 18);
-        backgroundLayout->setSpacing(10);
-        auto *backgroundTitle = new QLabel(QStringLiteral("Background"),
-                                           backgroundCard);
-        backgroundTitle->setObjectName(QStringLiteral("status"));
-        launchAtStartupCheckBox_ = new QCheckBox(
-            QStringLiteral("Start with system"), backgroundCard);
-        closeToTrayCheckBox_ = new QCheckBox(
-            QStringLiteral("Keep running when closed"), backgroundCard);
-        backgroundLayout->addWidget(backgroundTitle);
-        backgroundLayout->addWidget(launchAtStartupCheckBox_);
-        backgroundLayout->addWidget(closeToTrayCheckBox_);
-        settingsLayout->addWidget(backgroundCard);
-
-        auto *locationCard = new QFrame(settingsPage);
-        locationCard->setObjectName(QStringLiteral("statusCard"));
-        auto *locationLayout = new QVBoxLayout(locationCard);
-        locationLayout->setContentsMargins(20, 18, 20, 18);
-        locationLayout->setSpacing(10);
-        auto *locationTitle = new QLabel(QStringLiteral("MakeMKV key location"),
-                                         locationCard);
-        locationTitle->setObjectName(QStringLiteral("status"));
-        destinationLabel_ = new QLabel(locationCard);
-        destinationLabel_->setObjectName(QStringLiteral("detail"));
-        destinationLabel_->setWordWrap(true);
-        chooseFolderButton_ = new QPushButton(QStringLiteral("Choose folder…"),
-                                              locationCard);
-#if defined(Q_OS_WIN)
-        chooseFolderButton_->setVisible(false);
-#else
+#if !defined(Q_OS_WIN)
+        chooseFolderButton_ = new QPushButton(
+            QStringLiteral("Change MakeMKV settings folder…"), settingsPage);
+        chooseFolderButton_->setObjectName(QStringLiteral("secondary"));
         connect(chooseFolderButton_, &QPushButton::clicked,
                 this, [this] { chooseSettingsFolder(); });
+        settingsLayout->addWidget(chooseFolderButton_, 0, Qt::AlignLeft);
 #endif
-        locationLayout->addWidget(locationTitle);
-        locationLayout->addWidget(destinationLabel_);
-        locationLayout->addWidget(chooseFolderButton_, 0, Qt::AlignLeft);
-        settingsLayout->addWidget(locationCard);
         settingsLayout->addStretch(1);
-        auto *settingsScrollArea = new QScrollArea(tabs);
-        settingsScrollArea->setFrameShape(QFrame::NoFrame);
-        settingsScrollArea->setWidgetResizable(true);
-        settingsScrollArea->setWidget(settingsPage);
-        tabs->addTab(settingsScrollArea, QStringLiteral("Settings"));
+        tabs->addTab(settingsPage, QStringLiteral("Settings"));
 
         auto *aboutPage = new QWidget(tabs);
         auto *aboutLayout = new QVBoxLayout(aboutPage);
@@ -478,100 +417,14 @@ public:
                     }
                 });
         QSettings preferences;
-        autoCheckBox_->setChecked(
-            preferences.value(QStringLiteral("automaticChecksEnabled"), true)
-                .toBool());
-        launchAtStartupCheckBox_->setChecked(StartupManager::isEnabled());
-        closeToTrayCheckBox_->setChecked(
-            preferences.value(QStringLiteral("closeToTrayEnabled"), false)
-                .toBool());
-        const bool trayAvailable = QSystemTrayIcon::isSystemTrayAvailable();
-        closeToTrayCheckBox_->setEnabled(trayAvailable);
-        if (!trayAvailable) {
-            closeToTrayCheckBox_->setToolTip(
-                QStringLiteral("A system tray is not available."));
-        }
-        autoApplyCheckBox_->setChecked(
-            preferences.value(QStringLiteral("automaticApplyEnabled"), false)
-                .toBool());
         displayLastChecked(
             preferences.value(QStringLiteral("lastCheckedAt")).toDateTime());
         displayLastPulled(
             preferences.value(QStringLiteral("lastPulledKeyAt")).toDateTime());
         restoreAppUpdateDetails(preferences);
-        connect(launchAtStartupCheckBox_, &QCheckBox::toggled,
-                this, [this](bool enabled) {
-                    QString error;
-                    if (!StartupManager::setEnabled(enabled, &error)) {
-                        const QSignalBlocker blocker(launchAtStartupCheckBox_);
-                        launchAtStartupCheckBox_->setChecked(!enabled);
-                        QMessageBox::warning(
-                            this, QStringLiteral("Startup setting not changed"),
-                            error);
-                    }
-                });
-        connect(closeToTrayCheckBox_, &QCheckBox::toggled,
-                this, [](bool enabled) {
-                    QSettings settings;
-                    settings.setValue(QStringLiteral("closeToTrayEnabled"), enabled);
-                });
-        connect(autoApplyCheckBox_, &QCheckBox::toggled,
-                this, [](bool enabled) {
-                    QSettings settings;
-                    settings.setValue(QStringLiteral("automaticApplyEnabled"),
-                                      enabled);
-                });
-        connect(autoCheckBox_, &QCheckBox::toggled,
-                this, [](bool enabled) {
-                    QSettings settings;
-                    settings.setValue(QStringLiteral("automaticChecksEnabled"),
-                                      enabled);
-                });
-        if (QSystemTrayIcon::isSystemTrayAvailable()) {
-            trayIcon_ = new QSystemTrayIcon(
-                appIcon, this);
-            trayIcon_->setToolTip(QStringLiteral("MakeMKV AutoKey"));
-            auto *trayMenu = new QMenu(this);
-            auto *showAction = trayMenu->addAction(QStringLiteral("Open"));
-            connect(showAction, &QAction::triggered, this, [this] {
-                showNormal();
-                raise();
-                activateWindow();
-            });
-            trayMenu->addSeparator();
-            auto *quitAction = trayMenu->addAction(QStringLiteral("Quit"));
-            connect(quitAction, &QAction::triggered,
-                    qApp, &QApplication::quit);
-            trayIcon_->setContextMenu(trayMenu);
-            connect(trayIcon_, &QSystemTrayIcon::activated, this,
-                    [this](QSystemTrayIcon::ActivationReason reason) {
-                        if (reason == QSystemTrayIcon::Trigger ||
-                            reason == QSystemTrayIcon::DoubleClick) {
-                            showNormal();
-                            raise();
-                            activateWindow();
-                        }
-                    });
-            trayIcon_->show();
-        }
-        updateDestinationLabel();
         QTimer::singleShot(0, this, [this] {
-            if (autoCheckBox_->isChecked()) {
-                checkForKey(true);
-            }
             checkForAppUpdates();
         });
-    }
-
-protected:
-    void closeEvent(QCloseEvent *event) override {
-        if (closeToTrayCheckBox_ && closeToTrayCheckBox_->isChecked() &&
-            trayIcon_ && QSystemTrayIcon::isSystemTrayAvailable()) {
-            hide();
-            event->ignore();
-            return;
-        }
-        QMainWindow::closeEvent(event);
     }
 
 private:
@@ -786,7 +639,7 @@ private:
             QStringLiteral("Last key pulled: %1").arg(formatted));
     }
 
-    void checkForKey(bool automatic = false) {
+    void checkForKey() {
         if (checkInProgress_) {
             return;
         }
@@ -809,7 +662,7 @@ private:
         request.setHeader(QNetworkRequest::UserAgentHeader,
                           QStringLiteral("MakeMKV-AutoKey/0.1"));
         auto *reply = networkManager_->get(request);
-        connect(reply, &QNetworkReply::finished, this, [this, reply, automatic] {
+        connect(reply, &QNetworkReply::finished, this, [this, reply] {
             const auto error = reply->error();
             const auto errorText = reply->errorString();
             const auto html = QString::fromUtf8(reply->readAll());
@@ -822,7 +675,7 @@ private:
 
             checkInProgress_ = false;
             checkButton_->setEnabled(true);
-            checkButton_->setText(QStringLiteral("Check for key"));
+            checkButton_->setText(QStringLiteral("Check for latest key"));
 
             if (error != QNetworkReply::NoError) {
                 status_->setText(QStringLiteral("Could not retrieve the key"));
@@ -873,17 +726,11 @@ private:
                                         month.daysInMonth());
                 }
             }
-            refreshInstalledKeyStatus(automatic);
+            refreshInstalledKeyStatus();
         });
     }
 
-    void updateDestinationLabel() {
-        const QString target = KeyStore::destination();
-        destinationLabel_->setText(target);
-    }
-
-    void refreshInstalledKeyStatus(bool notifyIfNew = false) {
-        updateDestinationLabel();
+    void refreshInstalledKeyStatus() {
         QString error;
         const QString installedKey = KeyStore::currentKey(&error);
         if (!error.isEmpty()) {
@@ -926,32 +773,6 @@ private:
         detail_->setText(publicationNote + expiryDescription);
         applyButton_->setVisible(true);
         applyButton_->setEnabled(true);
-        const bool appliedAutomatically = autoApplyCheckBox_->isChecked()
-                                              ? applyLatestKey(true)
-                                              : false;
-        if (notifyIfNew && !appliedAutomatically) {
-            notifyNewKey();
-        }
-    }
-
-    void notifyNewKey(bool applied = false) {
-        if (!trayIcon_ || !QSystemTrayIcon::isSystemTrayAvailable()) {
-            return;
-        }
-        QSettings preferences;
-        const QString previouslyNotified =
-            preferences.value(QStringLiteral("lastNotifiedKey")).toString();
-        if (previouslyNotified == availableKey_) {
-            return;
-        }
-        trayIcon_->showMessage(
-            applied ? QStringLiteral("MakeMKV beta key updated")
-                    : QStringLiteral("New MakeMKV beta key available"),
-            applied
-                ? QStringLiteral("Restart MakeMKV if it was already open.")
-                : QStringLiteral("Open MakeMKV AutoKey to see the latest key status."),
-            QSystemTrayIcon::Information, 10000);
-        preferences.setValue(QStringLiteral("lastNotifiedKey"), availableKey_);
     }
 
     void chooseSettingsFolder() {
@@ -967,13 +788,12 @@ private:
         }
 
         KeyStore::setSettingsDirectory(selectedDirectory);
-        updateDestinationLabel();
         if (!availableKey_.isEmpty()) {
             refreshInstalledKeyStatus();
         }
     }
 
-    bool applyLatestKey(bool automatic = false) {
+    bool applyLatestKey() {
         if (availableKey_.isEmpty()) {
             return false;
         }
@@ -983,16 +803,14 @@ private:
             return false;
         }
 
-        if (!automatic) {
-            const auto answer = QMessageBox::question(
-                this, QStringLiteral("Apply MakeMKV beta key"),
-                QStringLiteral("This will update:\n\n%1\n\n"
-                               "An existing key will be backed up first.")
-                    .arg(KeyStore::destination()),
-                QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
-            if (answer != QMessageBox::Yes) {
-                return false;
-            }
+        const auto answer = QMessageBox::question(
+            this, QStringLiteral("Apply MakeMKV beta key"),
+            QStringLiteral("This will update:\n\n%1\n\n"
+                           "An existing key will be backed up first.")
+                .arg(KeyStore::destination()),
+            QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
+        if (answer != QMessageBox::Yes) {
+            return false;
         }
 
         const KeyStore::ApplyResult result = KeyStore::apply(availableKey_);
@@ -1015,9 +833,6 @@ private:
                                         result.backupPath));
         applyButton_->setEnabled(false);
         applyButton_->setVisible(false);
-        if (automatic) {
-            notifyNewKey(true);
-        }
         return true;
     }
 
@@ -1027,16 +842,10 @@ private:
     QLabel *detail_ = nullptr;
     QLabel *lastCheckedLabel_ = nullptr;
     QLabel *lastPulledLabel_ = nullptr;
-    QLabel *destinationLabel_ = nullptr;
     QLineEdit *keyField_ = nullptr;
     QPushButton *checkButton_ = nullptr;
     QPushButton *applyButton_ = nullptr;
     QPushButton *chooseFolderButton_ = nullptr;
-    QCheckBox *autoCheckBox_ = nullptr;
-    QCheckBox *autoApplyCheckBox_ = nullptr;
-    QCheckBox *launchAtStartupCheckBox_ = nullptr;
-    QCheckBox *closeToTrayCheckBox_ = nullptr;
-    QSystemTrayIcon *trayIcon_ = nullptr;
     QLabel *appUpdateStatusLabel_ = nullptr;
     QLabel *appUpdateDetailsLabel_ = nullptr;
     QLabel *appUpdateLastCheckedLabel_ = nullptr;
@@ -1074,11 +883,6 @@ int main(int argc, char *argv[]) {
     application.setWindowIcon(appIcon);
 
     MainWindow window(appIcon);
-    const bool startHidden = application.arguments().contains(
-                                 QStringLiteral("--background")) &&
-                             QSystemTrayIcon::isSystemTrayAvailable();
-    if (!startHidden) {
-        window.show();
-    }
+    window.show();
     return application.exec();
 }
