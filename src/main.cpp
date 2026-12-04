@@ -2,6 +2,7 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDate>
+#include <QDateTime>
 #include <QColor>
 #include <QDir>
 #include <QFileDialog>
@@ -147,6 +148,9 @@ public:
                              statusCard);
         detail_->setObjectName(QStringLiteral("detail"));
         detail_->setWordWrap(true);
+        lastCheckedLabel_ = new QLabel(QStringLiteral("Last checked: never"),
+                                       statusCard);
+        lastCheckedLabel_->setObjectName(QStringLiteral("detail"));
         keyField_ = new QLineEdit(statusCard);
         keyField_->setObjectName(QStringLiteral("keyValue"));
         keyField_->setReadOnly(true);
@@ -154,6 +158,7 @@ public:
         statusLayout->addWidget(section);
         statusLayout->addWidget(status_);
         statusLayout->addWidget(detail_);
+        statusLayout->addWidget(lastCheckedLabel_);
         statusLayout->addWidget(keyField_);
         homeLayout->addWidget(statusCard);
 
@@ -260,6 +265,8 @@ public:
         autoCheckBox_->setChecked(
             preferences.value(QStringLiteral("automaticChecksEnabled"), true)
                 .toBool());
+        displayLastChecked(
+            preferences.value(QStringLiteral("lastCheckedAt")).toDateTime());
         const int intervalHours =
             preferences.value(QStringLiteral("checkIntervalHours"), 24).toInt();
         const int intervalIndex = scheduleInterval_->findData(intervalHours);
@@ -297,6 +304,18 @@ public:
     }
 
 private:
+    void displayLastChecked(const QDateTime &checkedAt) {
+        if (!checkedAt.isValid()) {
+            lastCheckedLabel_->setText(QStringLiteral("Last checked: never"));
+            return;
+        }
+        const QString formatted = QLocale(QLocale::English)
+                                      .toString(checkedAt.toLocalTime(),
+                                                QStringLiteral("d MMM yyyy, HH:mm"));
+        lastCheckedLabel_->setText(
+            QStringLiteral("Last checked: %1").arg(formatted));
+    }
+
     void restartAutoCheckTimer() {
         if (!autoCheckBox_->isChecked()) {
             autoCheckTimer_->stop();
@@ -332,6 +351,11 @@ private:
             const auto errorText = reply->errorString();
             const auto html = QString::fromUtf8(reply->readAll());
             reply->deleteLater();
+
+            const QDateTime checkedAt = QDateTime::currentDateTime();
+            QSettings history;
+            history.setValue(QStringLiteral("lastCheckedAt"), checkedAt);
+            displayLastChecked(checkedAt);
 
             checkInProgress_ = false;
             checkButton_->setEnabled(true);
@@ -504,6 +528,7 @@ private:
     QNetworkAccessManager *networkManager_;
     QLabel *status_ = nullptr;
     QLabel *detail_ = nullptr;
+    QLabel *lastCheckedLabel_ = nullptr;
     QLabel *destinationLabel_ = nullptr;
     QLineEdit *keyField_ = nullptr;
     QPushButton *checkButton_ = nullptr;
