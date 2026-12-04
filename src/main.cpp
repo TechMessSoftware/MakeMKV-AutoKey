@@ -1,4 +1,6 @@
 #include <QApplication>
+#include <QCheckBox>
+#include <QComboBox>
 #include <QDate>
 #include <QColor>
 #include <QDir>
@@ -18,7 +20,11 @@
 #include <QPalette>
 #include <QPushButton>
 #include <QRegularExpression>
+#include <QSettings>
+#include <QStyle>
+#include <QSystemTrayIcon>
 #include <QTextDocument>
+#include <QTimer>
 #include <QUrl>
 #include <QVBoxLayout>
 #include <QWidget>
@@ -82,8 +88,8 @@ public:
     MainWindow()
         : networkManager_(new QNetworkAccessManager(this)) {
         setWindowTitle(QStringLiteral("MakeMKV AutoKey"));
-        setMinimumSize(500, 410);
-        resize(600, 500);
+        setMinimumSize(520, 480);
+        resize(600, 560);
 
         auto *root = new QWidget(this);
         auto *layout = new QVBoxLayout(root);
@@ -146,6 +152,29 @@ public:
         applyButton_ = new QPushButton(QStringLiteral("Apply latest key"), root);
         applyButton_->setVisible(false);
         layout->addWidget(applyButton_);
+
+        auto *scheduleCard = new QFrame(root);
+        scheduleCard->setObjectName(QStringLiteral("statusCard"));
+        auto *scheduleLayout = new QVBoxLayout(scheduleCard);
+        scheduleLayout->setContentsMargins(18, 14, 18, 14);
+        scheduleLayout->setSpacing(8);
+        auto *scheduleRow = new QHBoxLayout();
+        autoCheckBox_ = new QCheckBox(
+            QStringLiteral("Check on launch and while open"), scheduleCard);
+        scheduleInterval_ = new QComboBox(scheduleCard);
+        scheduleInterval_->addItem(QStringLiteral("Every 6 hours"), 6);
+        scheduleInterval_->addItem(QStringLiteral("Every 12 hours"), 12);
+        scheduleInterval_->addItem(QStringLiteral("Every 24 hours"), 24);
+        auto *scheduleDetail = new QLabel(
+            QStringLiteral("Scheduled checks run only while this app is open."),
+            scheduleCard);
+        scheduleDetail->setObjectName(QStringLiteral("detail"));
+        scheduleDetail->setWordWrap(true);
+        scheduleRow->addWidget(autoCheckBox_, 1);
+        scheduleRow->addWidget(scheduleInterval_);
+        scheduleLayout->addLayout(scheduleRow);
+        scheduleLayout->addWidget(scheduleDetail);
+        layout->addWidget(scheduleCard);
         layout->addStretch(1);
 
         auto *platforms = new QLabel(
@@ -160,11 +189,62 @@ public:
                 this, [this] { checkForKey(); });
         connect(applyButton_, &QPushButton::clicked,
                 this, [this] { applyLatestKey(); });
+        QSettings preferences;
+        autoCheckBox_->setChecked(
+            preferences.value(QStringLiteral("automaticChecksEnabled"), true)
+                .toBool());
+        const int intervalHours =
+            preferences.value(QStringLiteral("checkIntervalHours"), 24).toInt();
+        const int intervalIndex = scheduleInterval_->findData(intervalHours);
+        scheduleInterval_->setCurrentIndex(intervalIndex >= 0 ? intervalIndex : 2);
+        connect(autoCheckBox_, &QCheckBox::toggled,
+                this, [this](bool enabled) {
+                    QSettings settings;
+                    settings.setValue(QStringLiteral("automaticChecksEnabled"),
+                                      enabled);
+                    restartAutoCheckTimer();
+                });
+        connect(scheduleInterval_, &QComboBox::currentIndexChanged,
+                this, [this](int) {
+                    QSettings settings;
+                    settings.setValue(QStringLiteral("checkIntervalHours"),
+                                      scheduleInterval_->currentData().toInt());
+                    restartAutoCheckTimer();
+                });
+        autoCheckTimer_ = new QTimer(this);
+        connect(autoCheckTimer_, &QTimer::timeout,
+                this, [this] { checkForKey(true); });
+        if (QSystemTrayIcon::isSystemTrayAvailable()) {
+            trayIcon_ = new QSystemTrayIcon(
+                QApplication::style()->standardIcon(QStyle::SP_ComputerIcon),
+                this);
+            trayIcon_->setToolTip(QStringLiteral("MakeMKV AutoKey"));
+            trayIcon_->show();
+        }
         updateDestinationLabel();
+        restartAutoCheckTimer();
+        QTimer::singleShot(0, this, [this] {
+            if (autoCheckBox_->isChecked()) {
+                checkForKey(true);
+            }
+        });
     }
 
 private:
-    void checkForKey() {
+    void restartAutoCheckTimer() {
+        if (!autoCheckBox_->isChecked()) {
+            autoCheckTimer_->stop();
+            return;
+        }
+        const int intervalHours = scheduleInterval_->currentData().toInt();
+        autoCheckTimer_->start(intervalHours * 60 * 60 * 1000);
+    }
+
+    void checkForKey(bool automatic = false) {
+        if (checkInProgress_) {
+            return;
+        }
+        checkInProgress_ = true;
         checkButton_->setEnabled(false);
         checkButton_->setText(QStringLiteral("Checking…"));
         status_->setText(QStringLiteral("Checking the MakeMKV forum…"));
@@ -178,12 +258,13 @@ private:
         request.setHeader(QNetworkRequest::UserAgentHeader,
                           QStringLiteral("MakeMKV-AutoKey/0.1"));
         auto *reply = networkManager_->get(request);
-        connect(reply, &QNetworkReply::finished, this, [this, reply] {
+        connect(reply, &QNetworkReply::finished, this, [this, reply, automatic] {
             const auto error = reply->error();
             const auto errorText = reply->errorString();
             const auto html = QString::fromUtf8(reply->readAll());
             reply->deleteLater();
 
+            checkInProgress_ = false;
             checkButton_->setEnabled(true);
             checkButton_->setText(QStringLiteral("Check for latest key"));
 
@@ -228,7 +309,7 @@ private:
                                         month.daysInMonth());
                 }
             }
-            refreshInstalledKeyStatus();
+            refreshInstalledKeyStatus(automatic);
         });
     }
 
@@ -238,7 +319,7 @@ private:
             QStringLiteral("Will update: %1").arg(target));
     }
 
-    void refreshInstalledKeyStatus() {
+    void refreshInstalledKeyStatus(bool notifyIfNew = false) {
         updateDestinationLabel();
         QString error;
         const QString installedKey = KeyStore::currentKey(&error);
@@ -284,6 +365,26 @@ private:
                                   "apply it.")));
         applyButton_->setVisible(true);
         applyButton_->setEnabled(true);
+        if (notifyIfNew) {
+            notifyNewKey();
+        }
+    }
+
+    void notifyNewKey() {
+        if (!trayIcon_ || !QSystemTrayIcon::isSystemTrayAvailable()) {
+            return;
+        }
+        QSettings preferences;
+        const QString previouslyNotified =
+            preferences.value(QStringLiteral("lastNotifiedKey")).toString();
+        if (previouslyNotified == availableKey_) {
+            return;
+        }
+        trayIcon_->showMessage(
+            QStringLiteral("New MakeMKV beta key available"),
+            QStringLiteral("Open MakeMKV AutoKey to review and apply it."),
+            QSystemTrayIcon::Information, 10000);
+        preferences.setValue(QStringLiteral("lastNotifiedKey"), availableKey_);
     }
 
     void chooseSettingsFolder() {
@@ -351,8 +452,13 @@ private:
     QPushButton *checkButton_ = nullptr;
     QPushButton *applyButton_ = nullptr;
     QPushButton *chooseFolderButton_ = nullptr;
+    QCheckBox *autoCheckBox_ = nullptr;
+    QComboBox *scheduleInterval_ = nullptr;
+    QTimer *autoCheckTimer_ = nullptr;
+    QSystemTrayIcon *trayIcon_ = nullptr;
     QString availableKey_;
     QDate expiryDate_;
+    bool checkInProgress_ = false;
 };
 
 }  // namespace
