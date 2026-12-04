@@ -184,11 +184,13 @@ public:
         auto *scheduleLayout = new QVBoxLayout(scheduleCard);
         scheduleLayout->setContentsMargins(20, 18, 20, 18);
         scheduleLayout->setSpacing(10);
-        auto *scheduleTitle = new QLabel(QStringLiteral("Automatic checks"),
+        auto *scheduleTitle = new QLabel(QStringLiteral("Automatic updates"),
                                          scheduleCard);
         scheduleTitle->setObjectName(QStringLiteral("status"));
         autoCheckBox_ = new QCheckBox(QStringLiteral("Check on launch"),
                                       scheduleCard);
+        autoApplyCheckBox_ = new QCheckBox(
+            QStringLiteral("Apply new keys automatically"), scheduleCard);
         auto *intervalRow = new QHBoxLayout();
         auto *intervalLabel = new QLabel(QStringLiteral("Repeat while open"),
                                          scheduleCard);
@@ -201,6 +203,7 @@ public:
         intervalRow->addWidget(scheduleInterval_);
         scheduleLayout->addWidget(scheduleTitle);
         scheduleLayout->addWidget(autoCheckBox_);
+        scheduleLayout->addWidget(autoApplyCheckBox_);
         scheduleLayout->addLayout(intervalRow);
         settingsLayout->addWidget(scheduleCard);
 
@@ -265,12 +268,21 @@ public:
         autoCheckBox_->setChecked(
             preferences.value(QStringLiteral("automaticChecksEnabled"), true)
                 .toBool());
+        autoApplyCheckBox_->setChecked(
+            preferences.value(QStringLiteral("automaticApplyEnabled"), false)
+                .toBool());
         displayLastChecked(
             preferences.value(QStringLiteral("lastCheckedAt")).toDateTime());
         const int intervalHours =
             preferences.value(QStringLiteral("checkIntervalHours"), 24).toInt();
         const int intervalIndex = scheduleInterval_->findData(intervalHours);
         scheduleInterval_->setCurrentIndex(intervalIndex >= 0 ? intervalIndex : 2);
+        connect(autoApplyCheckBox_, &QCheckBox::toggled,
+                this, [](bool enabled) {
+                    QSettings settings;
+                    settings.setValue(QStringLiteral("automaticApplyEnabled"),
+                                      enabled);
+                });
         connect(autoCheckBox_, &QCheckBox::toggled,
                 this, [this](bool enabled) {
                     QSettings settings;
@@ -446,6 +458,9 @@ private:
         detail_->setText(expiryDescription);
         applyButton_->setVisible(true);
         applyButton_->setEnabled(true);
+        if (autoApplyCheckBox_->isChecked()) {
+            applyLatestKey(true);
+        }
         if (notifyIfNew) {
             notifyNewKey();
         }
@@ -463,7 +478,7 @@ private:
         }
         trayIcon_->showMessage(
             QStringLiteral("New MakeMKV beta key available"),
-            QStringLiteral("Open MakeMKV AutoKey to review and apply it."),
+            QStringLiteral("Open MakeMKV AutoKey to see the latest key status."),
             QSystemTrayIcon::Information, 10000);
         preferences.setValue(QStringLiteral("lastNotifiedKey"), availableKey_);
     }
@@ -487,7 +502,7 @@ private:
         }
     }
 
-    void applyLatestKey() {
+    void applyLatestKey(bool automatic = false) {
         if (availableKey_.isEmpty()) {
             return;
         }
@@ -497,15 +512,16 @@ private:
             return;
         }
 
-        const auto answer = QMessageBox::question(
-            this, QStringLiteral("Apply MakeMKV beta key"),
-            QStringLiteral("This will update:\n\n%1\n\n"
-                           "An existing app_Key value or settings.conf file "
-                           "will be backed up first.")
-                .arg(KeyStore::destination()),
-            QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
-        if (answer != QMessageBox::Yes) {
-            return;
+        if (!automatic) {
+            const auto answer = QMessageBox::question(
+                this, QStringLiteral("Apply MakeMKV beta key"),
+                QStringLiteral("This will update:\n\n%1\n\n"
+                               "An existing key will be backed up first.")
+                    .arg(KeyStore::destination()),
+                QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
+            if (answer != QMessageBox::Yes) {
+                return;
+            }
         }
 
         const KeyStore::ApplyResult result = KeyStore::apply(availableKey_);
@@ -523,6 +539,7 @@ private:
                              : QStringLiteral("%1 Backup saved to %2")
                                    .arg(result.message, result.backupPath));
         applyButton_->setEnabled(false);
+        applyButton_->setVisible(false);
     }
 
     QNetworkAccessManager *networkManager_;
@@ -535,6 +552,7 @@ private:
     QPushButton *applyButton_ = nullptr;
     QPushButton *chooseFolderButton_ = nullptr;
     QCheckBox *autoCheckBox_ = nullptr;
+    QCheckBox *autoApplyCheckBox_ = nullptr;
     QComboBox *scheduleInterval_ = nullptr;
     QTimer *autoCheckTimer_ = nullptr;
     QSystemTrayIcon *trayIcon_ = nullptr;
