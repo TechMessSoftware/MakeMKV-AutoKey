@@ -93,6 +93,11 @@ constexpr auto kStyleSheet = R"(
         background: #aebdca;
         color: #f7f9fb;
     }
+    QFrame#updateBanner {
+        background: #e8f2fc;
+        border: 1px solid #b8d7f2;
+        border-radius: 9px;
+    }
     QTabWidget::pane {
         background: transparent;
         border: none;
@@ -276,6 +281,26 @@ public:
             brand->size(), Qt::KeepAspectRatio, Qt::SmoothTransformation));
         brand->setAlignment(Qt::AlignCenter);
         layout->addWidget(brand, 0, Qt::AlignHCenter);
+
+        appUpdateBanner_ = new QFrame(root);
+        appUpdateBanner_->setObjectName(QStringLiteral("updateBanner"));
+        auto *bannerLayout = new QHBoxLayout(appUpdateBanner_);
+        bannerLayout->setContentsMargins(12, 8, 8, 8);
+        appUpdateBannerLabel_ = new QLabel(appUpdateBanner_);
+        appUpdateBannerLabel_->setStyleSheet(
+            QStringLiteral("color: #174a75; font-weight: 600;"));
+        bannerLayout->addWidget(appUpdateBannerLabel_, 1);
+        bannerDownloadButton_ = new QPushButton(QStringLiteral("Download"),
+                                                appUpdateBanner_);
+        bannerDownloadButton_->setVisible(false);
+        bannerLayout->addWidget(bannerDownloadButton_);
+        dismissUpdateBannerButton_ = new QPushButton(QStringLiteral("×"),
+                                                      appUpdateBanner_);
+        dismissUpdateBannerButton_->setObjectName(QStringLiteral("secondary"));
+        dismissUpdateBannerButton_->setFixedWidth(34);
+        bannerLayout->addWidget(dismissUpdateBannerButton_);
+        appUpdateBanner_->hide();
+        layout->addWidget(appUpdateBanner_);
 
         auto *tabs = new QTabWidget(root);
         auto *homePage = new QWidget(tabs);
@@ -479,12 +504,14 @@ public:
                 this, [this] { checkForAppUpdates(); });
         connect(downloadAppUpdateButton_, &QPushButton::clicked,
                 this, [this] {
-                    if (!appUpdateDownloadUrl_.isEmpty() &&
-                        !QDesktopServices::openUrl(appUpdateDownloadUrl_)) {
-                        QMessageBox::warning(
-                            this, QStringLiteral("Could not open update"),
-                            QStringLiteral("Open the update download link in your browser."));
-                    }
+                    openAppUpdateDownload();
+                });
+        connect(bannerDownloadButton_, &QPushButton::clicked,
+                this, [this] { openAppUpdateDownload(); });
+        connect(dismissUpdateBannerButton_, &QPushButton::clicked,
+                this, [this] {
+                    appUpdateBannerDismissed_ = true;
+                    appUpdateBanner_->hide();
                 });
         QSettings preferences;
         displayLastChecked(
@@ -499,6 +526,15 @@ public:
     }
 
 private:
+    void openAppUpdateDownload() {
+        if (!appUpdateDownloadUrl_.isEmpty() &&
+            !QDesktopServices::openUrl(appUpdateDownloadUrl_)) {
+            QMessageBox::warning(
+                this, QStringLiteral("Could not open update"),
+                QStringLiteral("Open the update download link in your browser."));
+        }
+    }
+
     void displayAppUpdateLastChecked(const QDateTime &checkedAt) {
         if (!checkedAt.isValid()) {
             appUpdateLastCheckedLabel_->setText(
@@ -574,6 +610,20 @@ private:
         appUpdateDownloadUrl_ = release.downloadUrl;
         downloadAppUpdateButton_->setVisible(
             updateAvailable && !appUpdateDownloadUrl_.isEmpty());
+        if (updateAvailable) {
+            appUpdateBannerLabel_->setText(
+                release.version.isEmpty()
+                    ? QStringLiteral("A new version is available.")
+                    : QStringLiteral("MakeMKV AutoKey %1 is available.")
+                          .arg(release.version));
+            bannerDownloadButton_->setVisible(!appUpdateDownloadUrl_.isEmpty());
+            if (!appUpdateBannerDismissed_) {
+                appUpdateBanner_->show();
+            }
+        } else {
+            appUpdateBanner_->hide();
+            appUpdateBannerDismissed_ = false;
+        }
         if (updateAvailable && !release.version.isEmpty()) {
             downloadAppUpdateButton_->setText(
                 QStringLiteral("Download %1").arg(release.version));
@@ -922,6 +972,11 @@ private:
     QLabel *appUpdateLastCheckedLabel_ = nullptr;
     QPushButton *checkAppUpdatesButton_ = nullptr;
     QPushButton *downloadAppUpdateButton_ = nullptr;
+    QFrame *appUpdateBanner_ = nullptr;
+    QLabel *appUpdateBannerLabel_ = nullptr;
+    QPushButton *bannerDownloadButton_ = nullptr;
+    QPushButton *dismissUpdateBannerButton_ = nullptr;
+    bool appUpdateBannerDismissed_ = false;
     QUrl appUpdateDownloadUrl_;
     QString availableKey_;
     QDate expiryDate_;
