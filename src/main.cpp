@@ -22,6 +22,7 @@
 #include <QPen>
 #include <QPushButton>
 #include <QPixmap>
+#include <QPainterPath>
 #include <QRegularExpression>
 #include <QSettings>
 #include <QStandardPaths>
@@ -160,6 +161,49 @@ QPixmap makeKeyIcon(const QColor &color) {
     painter.drawLine(QPointF(10, 10), QPointF(22, 22));
     painter.drawLine(QPointF(14, 14), QPointF(11, 17));
     painter.drawLine(QPointF(18, 18), QPointF(15, 21));
+    return icon;
+}
+
+QPixmap makeGlobeIcon(const QColor &color) {
+    QPixmap icon(24, 24);
+    icon.fill(Qt::transparent);
+    QPainter painter(&icon);
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setPen(QPen(color, 1.8));
+    painter.setBrush(Qt::NoBrush);
+    painter.drawEllipse(QRectF(3, 3, 18, 18));
+    painter.drawEllipse(QRectF(8, 3, 8, 18));
+    painter.drawLine(QPointF(4, 9), QPointF(20, 9));
+    painter.drawLine(QPointF(4, 15), QPointF(20, 15));
+    return icon;
+}
+
+QPixmap makeGithubIcon(const QColor &color) {
+    QPixmap icon(24, 24);
+    icon.fill(Qt::transparent);
+    QPainter painter(&icon);
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(color);
+
+    QPainterPath octocat;
+    octocat.moveTo(6, 8);
+    octocat.lineTo(4, 3);
+    octocat.lineTo(10, 5);
+    octocat.cubicTo(11.4, 4.5, 12.6, 4.5, 14, 5);
+    octocat.lineTo(20, 3);
+    octocat.lineTo(18, 8);
+    octocat.cubicTo(20, 10, 20, 14, 18, 17);
+    octocat.lineTo(18, 21);
+    octocat.lineTo(15, 21);
+    octocat.lineTo(15, 18);
+    octocat.lineTo(9, 18);
+    octocat.lineTo(9, 21);
+    octocat.lineTo(6, 21);
+    octocat.lineTo(6, 17);
+    octocat.cubicTo(4, 14, 4, 10, 6, 8);
+    octocat.closeSubpath();
+    painter.drawPath(octocat);
     return icon;
 }
 
@@ -387,6 +431,29 @@ public:
         auto *aboutDescription = new QLabel(
             QStringLiteral("Keeps your MakeMKV beta key up to date."), aboutCard);
         aboutDescription->setObjectName(QStringLiteral("detail"));
+        auto *websiteRow = new QHBoxLayout();
+        auto *websiteIcon = new QLabel(aboutCard);
+        websiteIcon->setFixedSize(24, 24);
+        websiteIcon->setPixmap(makeGlobeIcon(QColor(QStringLiteral("#1769aa"))));
+        auto *websiteLink = new QLabel(
+            QStringLiteral("<a href=\"https://techmess.com\">techmess.com</a>"),
+            aboutCard);
+        websiteLink->setOpenExternalLinks(true);
+        websiteRow->addWidget(websiteIcon);
+        websiteRow->addWidget(websiteLink);
+        websiteRow->addStretch(1);
+        auto *githubRow = new QHBoxLayout();
+        auto *githubIcon = new QLabel(aboutCard);
+        githubIcon->setFixedSize(24, 24);
+        githubIcon->setPixmap(makeGithubIcon(QColor(QStringLiteral("#17212b"))));
+        auto *githubLink = new QLabel(
+            QStringLiteral("<a href=\"https://github.com/TechMessSoftware/MakeMKV-AutoKey\">"
+                           "GitHub project</a>"),
+            aboutCard);
+        githubLink->setOpenExternalLinks(true);
+        githubRow->addWidget(githubIcon);
+        githubRow->addWidget(githubLink);
+        githubRow->addStretch(1);
         auto *aboutVersion = new QLabel(
             QStringLiteral("Version %1 · Open source")
                 .arg(QStringLiteral(APP_VERSION)),
@@ -394,6 +461,8 @@ public:
         aboutVersion->setObjectName(QStringLiteral("detail"));
         aboutCardLayout->addWidget(aboutTitle);
         aboutCardLayout->addWidget(aboutDescription);
+        aboutCardLayout->addLayout(websiteRow);
+        aboutCardLayout->addLayout(githubRow);
         aboutCardLayout->addWidget(aboutVersion);
         aboutLayout->addWidget(aboutCard);
         aboutLayout->addStretch(1);
