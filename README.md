@@ -1,35 +1,44 @@
 <h1 align="center">
-  <img src="assets/makemkv-autokey-banner.png" alt="MakeMKV AutoKey — Keep your MakeMKV beta key up to date" width="620">
+  <img src="assets/makemkv-autokey-banner.png" alt="MakeMKV AutoKey" width="560">
 </h1>
 
-MakeMKV AutoKey keeps the MakeMKV beta key up to date. It checks the [MakeMKV beta key forum](https://forum.makemkv.com/forum/viewtopic.php?f=5&t=1053), shows whether the installed key is current, and lets you apply a newly published key.
+<p align="center"><strong>Keep your MakeMKV beta key up to date.</strong></p>
+
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2ea44f" alt="MIT License"></a>
+  <img src="https://img.shields.io/badge/platforms-Windows%20%7C%20Linux%20%7C%20macOS-1769aa" alt="Windows, Linux, and macOS planned">
+</p>
+
+MakeMKV AutoKey checks the [MakeMKV beta key forum](https://forum.makemkv.com/forum/viewtopic.php?f=5&t=1053), compares the published key with the one installed, and lets you apply a new key when it becomes available.
 
 ## Features
 
-- Check for a beta key automatically when the app opens or check manually.
-- Show the key's expiry date and whether it matches the key installed in MakeMKV.
-- Back up the existing key settings and verify them after applying a new key.
-- Detect MakeMKV and provide its official download or Linux setup link if it is not found.
-- Check for app updates on launch and show a dismissible update notice when one is available.
-- Free and open source under the [MIT License](LICENSE).
+| | |
+|---|---|
+| 🔎 **Key status** | Check on launch or manually, and see whether the installed key is current. |
+| 📅 **Expiry details** | See the published key's expiry date and when the latest key was retrieved. |
+| 🛡️ **Safe updates** | Back up existing settings and verify them after applying a key. |
+| 📥 **MakeMKV setup** | Detect MakeMKV and open its official download or Linux setup guide if needed. |
+| 🔔 **App updates** | Check for releases on launch and dismiss an update notice when one is available. |
+| 💚 **Open source** | Free to use and licensed under the [MIT License](LICENSE). |
 
 ## Screenshots
 
-<p align="center">
-  <img src="assets/screenshots/screenshot1.png" alt="MakeMKV AutoKey home screen" width="260">
-  <img src="assets/screenshots/screenshot2.png" alt="MakeMKV AutoKey settings and update screen" width="260">
-  <img src="assets/screenshots/screenshot3.png" alt="MakeMKV AutoKey about screen" width="260">
-</p>
+<table align="center">
+  <tr>
+    <td align="center"><img src="assets/screenshots/screenshot1.png" alt="Home screen" width="260" height="273"><br><sub>Home</sub></td>
+    <td align="center"><img src="assets/screenshots/screenshot2.png" alt="Settings and app update screen" width="260" height="273"><br><sub>Settings</sub></td>
+    <td align="center"><img src="assets/screenshots/screenshot3.png" alt="About screen" width="260" height="273"><br><sub>About</sub></td>
+  </tr>
+</table>
 
 ## Platforms
 
-![Windows](https://img.shields.io/badge/Windows-0078D4?logo=windows&logoColor=white) ![Linux](https://img.shields.io/badge/Linux-FCC624?logo=linux&logoColor=black) ![macOS](https://img.shields.io/badge/macOS-000000?logo=apple&logoColor=white)
-
-MakeMKV AutoKey is a ground-up redesign of the original Windows-only project, with support for Windows, Linux, and macOS planned. On Windows, MakeMKV stores its key in the registry. On Linux and macOS, the app updates MakeMKV's `settings.conf`. If MakeMKV uses a custom settings folder, choose it in the app. Existing settings are backed up before they are changed.
+Windows, Linux, and macOS support is planned as part of this ground-up redesign of the original Windows-only app. MakeMKV stores its key in the Windows registry; on Linux and macOS, AutoKey updates MakeMKV's `settings.conf`. If MakeMKV uses a custom settings folder, select it in the app. Existing settings are backed up before changes are made.
 
 ## Build from source
 
-Requires a C++17 compiler, CMake 3.21 or later, and Qt 6.5 or later with the Network and Widgets modules.
+You'll need a C++17 compiler, CMake 3.21 or later, and Qt 6.5 or later with the Network and Widgets modules.
 
 ```bash
 cmake -S . -B build
