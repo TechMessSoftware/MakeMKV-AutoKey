@@ -2,6 +2,7 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDate>
+#include <QAction>
 #include <QColor>
 #include <QDir>
 #include <QFileDialog>
@@ -11,6 +12,7 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMenuBar>
 #include <QLocale>
 #include <QMainWindow>
 #include <QMessageBox>
@@ -23,6 +25,7 @@
 #include <QRegularExpression>
 #include <QSettings>
 #include <QSystemTrayIcon>
+#include <QTabWidget>
 #include <QTextDocument>
 #include <QTimer>
 #include <QUrl>
@@ -70,9 +73,30 @@ constexpr auto kStyleSheet = R"(
         font-weight: 600;
         padding: 11px 18px;
     }
+    QPushButton#secondary {
+        background: #e6ebf0;
+        color: #1769aa;
+    }
     QPushButton:disabled {
         background: #aebdca;
         color: #f7f9fb;
+    }
+    QTabWidget::pane {
+        background: transparent;
+        border: none;
+        margin-top: 8px;
+    }
+    QTabBar::tab {
+        background: #e6ebf0;
+        border-radius: 7px;
+        color: #526273;
+        margin-right: 6px;
+        padding: 8px 18px;
+    }
+    QTabBar::tab:selected {
+        background: #ffffff;
+        color: #1769aa;
+        font-weight: 600;
     }
     QLineEdit#keyValue {
         background: #f7f9fb;
@@ -90,103 +114,154 @@ public:
         : networkManager_(new QNetworkAccessManager(this)) {
         setWindowTitle(QStringLiteral("MakeMKV AutoKey"));
         setWindowIcon(appIcon);
-        setMinimumSize(600, 560);
-        resize(600, 620);
+        setMinimumSize(600, 620);
+        resize(620, 700);
 
         auto *root = new QWidget(this);
         auto *layout = new QVBoxLayout(root);
-        layout->setContentsMargins(32, 30, 32, 24);
+        layout->setContentsMargins(24, 20, 24, 20);
         layout->setSpacing(12);
 
         auto *brand = new QLabel(root);
         brand->setFixedSize(536, 125);
-        QPixmap logoPixmap(brand->size());
-        logoPixmap.fill(Qt::transparent);
         const QPixmap bannerPixmap(QStringLiteral(":/branding/banner.png"));
-        logoPixmap = bannerPixmap.scaled(
-            brand->size(), Qt::KeepAspectRatio, Qt::SmoothTransformation);
-        brand->setPixmap(logoPixmap);
-        brand->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+        brand->setPixmap(bannerPixmap.scaled(
+            brand->size(), Qt::KeepAspectRatio, Qt::SmoothTransformation));
+        brand->setAlignment(Qt::AlignCenter);
         layout->addWidget(brand, 0, Qt::AlignHCenter);
-        layout->addSpacing(14);
 
-        auto *card = new QFrame(root);
-        card->setObjectName(QStringLiteral("statusCard"));
-        auto *cardLayout = new QVBoxLayout(card);
-        cardLayout->setContentsMargins(22, 20, 22, 20);
-        cardLayout->setSpacing(10);
+        auto *tabs = new QTabWidget(root);
+        auto *homePage = new QWidget(tabs);
+        auto *homeLayout = new QVBoxLayout(homePage);
+        homeLayout->setContentsMargins(0, 8, 0, 0);
+        homeLayout->setSpacing(12);
 
-        auto *section = new QLabel(QStringLiteral("BETA KEY"), card);
+        auto *statusCard = new QFrame(homePage);
+        statusCard->setObjectName(QStringLiteral("statusCard"));
+        auto *statusLayout = new QVBoxLayout(statusCard);
+        statusLayout->setContentsMargins(20, 18, 20, 18);
+        statusLayout->setSpacing(9);
+        auto *section = new QLabel(QStringLiteral("BETA KEY"), statusCard);
         section->setObjectName(QStringLiteral("section"));
-        status_ = new QLabel(QStringLiteral("Latest key not checked"), card);
+        status_ = new QLabel(QStringLiteral("Latest key not checked"), statusCard);
         status_->setObjectName(QStringLiteral("status"));
-        detail_ = new QLabel(
-            QStringLiteral("Check the MakeMKV forum for the currently "
-                           "published beta key."), card);
+        detail_ = new QLabel(QStringLiteral("Check for the latest published key."),
+                             statusCard);
         detail_->setObjectName(QStringLiteral("detail"));
         detail_->setWordWrap(true);
-        keyField_ = new QLineEdit(card);
+        keyField_ = new QLineEdit(statusCard);
         keyField_->setObjectName(QStringLiteral("keyValue"));
         keyField_->setReadOnly(true);
         keyField_->setVisible(false);
+        statusLayout->addWidget(section);
+        statusLayout->addWidget(status_);
+        statusLayout->addWidget(detail_);
+        statusLayout->addWidget(keyField_);
+        homeLayout->addWidget(statusCard);
 
-        destinationLabel_ = new QLabel(card);
+        auto *actionRow = new QHBoxLayout();
+        actionRow->setSpacing(10);
+        checkButton_ = new QPushButton(QStringLiteral("Check for key"), homePage);
+        checkButton_->setObjectName(QStringLiteral("secondary"));
+        applyButton_ = new QPushButton(QStringLiteral("Apply key"), homePage);
+        applyButton_->setVisible(false);
+        actionRow->addWidget(checkButton_, 1);
+        actionRow->addWidget(applyButton_, 1);
+        homeLayout->addLayout(actionRow);
+        homeLayout->addStretch(1);
+        tabs->addTab(homePage, QStringLiteral("Home"));
+
+        auto *settingsPage = new QWidget(tabs);
+        auto *settingsLayout = new QVBoxLayout(settingsPage);
+        settingsLayout->setContentsMargins(0, 8, 0, 0);
+        settingsLayout->setSpacing(12);
+
+        auto *scheduleCard = new QFrame(settingsPage);
+        scheduleCard->setObjectName(QStringLiteral("statusCard"));
+        auto *scheduleLayout = new QVBoxLayout(scheduleCard);
+        scheduleLayout->setContentsMargins(20, 18, 20, 18);
+        scheduleLayout->setSpacing(10);
+        auto *scheduleTitle = new QLabel(QStringLiteral("Automatic checks"),
+                                         scheduleCard);
+        scheduleTitle->setObjectName(QStringLiteral("status"));
+        autoCheckBox_ = new QCheckBox(QStringLiteral("Check on launch"),
+                                      scheduleCard);
+        auto *intervalRow = new QHBoxLayout();
+        auto *intervalLabel = new QLabel(QStringLiteral("Repeat while open"),
+                                         scheduleCard);
+        intervalLabel->setObjectName(QStringLiteral("detail"));
+        scheduleInterval_ = new QComboBox(scheduleCard);
+        scheduleInterval_->addItem(QStringLiteral("Every 6 hours"), 6);
+        scheduleInterval_->addItem(QStringLiteral("Every 12 hours"), 12);
+        scheduleInterval_->addItem(QStringLiteral("Every 24 hours"), 24);
+        intervalRow->addWidget(intervalLabel, 1);
+        intervalRow->addWidget(scheduleInterval_);
+        scheduleLayout->addWidget(scheduleTitle);
+        scheduleLayout->addWidget(autoCheckBox_);
+        scheduleLayout->addLayout(intervalRow);
+        settingsLayout->addWidget(scheduleCard);
+
+        auto *locationCard = new QFrame(settingsPage);
+        locationCard->setObjectName(QStringLiteral("statusCard"));
+        auto *locationLayout = new QVBoxLayout(locationCard);
+        locationLayout->setContentsMargins(20, 18, 20, 18);
+        locationLayout->setSpacing(10);
+        auto *locationTitle = new QLabel(QStringLiteral("MakeMKV key location"),
+                                         locationCard);
+        locationTitle->setObjectName(QStringLiteral("status"));
+        destinationLabel_ = new QLabel(locationCard);
         destinationLabel_->setObjectName(QStringLiteral("detail"));
         destinationLabel_->setWordWrap(true);
-        auto *destinationRow = new QHBoxLayout();
-        destinationRow->addWidget(destinationLabel_, 1);
-        chooseFolderButton_ = new QPushButton(
-            QStringLiteral("Choose folder…"), card);
+        chooseFolderButton_ = new QPushButton(QStringLiteral("Choose folder…"),
+                                              locationCard);
 #if defined(Q_OS_WIN)
         chooseFolderButton_->setVisible(false);
 #else
         connect(chooseFolderButton_, &QPushButton::clicked,
                 this, [this] { chooseSettingsFolder(); });
 #endif
-        destinationRow->addWidget(chooseFolderButton_);
-        cardLayout->addWidget(section);
-        cardLayout->addWidget(status_);
-        cardLayout->addWidget(detail_);
-        cardLayout->addWidget(keyField_);
-        cardLayout->addLayout(destinationRow);
-        layout->addWidget(card);
+        locationLayout->addWidget(locationTitle);
+        locationLayout->addWidget(destinationLabel_);
+        locationLayout->addWidget(chooseFolderButton_, 0, Qt::AlignLeft);
+        settingsLayout->addWidget(locationCard);
+        settingsLayout->addStretch(1);
+        tabs->addTab(settingsPage, QStringLiteral("Settings"));
 
-        checkButton_ = new QPushButton(
-            QStringLiteral("Check for latest key"), root);
-        layout->addWidget(checkButton_);
-        applyButton_ = new QPushButton(QStringLiteral("Apply latest key"), root);
-        applyButton_->setVisible(false);
-        layout->addWidget(applyButton_);
+        auto *aboutPage = new QWidget(tabs);
+        auto *aboutLayout = new QVBoxLayout(aboutPage);
+        aboutLayout->setContentsMargins(0, 8, 0, 0);
+        auto *aboutCard = new QFrame(aboutPage);
+        aboutCard->setObjectName(QStringLiteral("statusCard"));
+        auto *aboutCardLayout = new QVBoxLayout(aboutCard);
+        aboutCardLayout->setContentsMargins(20, 18, 20, 18);
+        aboutCardLayout->setSpacing(10);
+        auto *aboutTitle = new QLabel(QStringLiteral("About MakeMKV AutoKey"),
+                                      aboutCard);
+        aboutTitle->setObjectName(QStringLiteral("status"));
+        auto *aboutDescription = new QLabel(
+            QStringLiteral("Keeps your MakeMKV beta key up to date."), aboutCard);
+        aboutDescription->setObjectName(QStringLiteral("detail"));
+        auto *aboutVersion = new QLabel(QStringLiteral("Version 0.1.0 · Open source"),
+                                        aboutCard);
+        aboutVersion->setObjectName(QStringLiteral("detail"));
+        aboutCardLayout->addWidget(aboutTitle);
+        aboutCardLayout->addWidget(aboutDescription);
+        aboutCardLayout->addWidget(aboutVersion);
+        aboutLayout->addWidget(aboutCard);
+        aboutLayout->addStretch(1);
+        tabs->addTab(aboutPage, QStringLiteral("About"));
+        layout->addWidget(tabs, 1);
 
-        auto *scheduleCard = new QFrame(root);
-        scheduleCard->setObjectName(QStringLiteral("statusCard"));
-        auto *scheduleLayout = new QVBoxLayout(scheduleCard);
-        scheduleLayout->setContentsMargins(18, 14, 18, 14);
-        scheduleLayout->setSpacing(8);
-        auto *scheduleRow = new QHBoxLayout();
-        autoCheckBox_ = new QCheckBox(
-            QStringLiteral("Check on launch and while open"), scheduleCard);
-        scheduleInterval_ = new QComboBox(scheduleCard);
-        scheduleInterval_->addItem(QStringLiteral("Every 6 hours"), 6);
-        scheduleInterval_->addItem(QStringLiteral("Every 12 hours"), 12);
-        scheduleInterval_->addItem(QStringLiteral("Every 24 hours"), 24);
-        auto *scheduleDetail = new QLabel(
-            QStringLiteral("Scheduled checks run only while this app is open."),
-            scheduleCard);
-        scheduleDetail->setObjectName(QStringLiteral("detail"));
-        scheduleDetail->setWordWrap(true);
-        scheduleRow->addWidget(autoCheckBox_, 1);
-        scheduleRow->addWidget(scheduleInterval_);
-        scheduleLayout->addLayout(scheduleRow);
-        scheduleLayout->addWidget(scheduleDetail);
-        layout->addWidget(scheduleCard);
-        layout->addStretch(1);
-
-        auto *platforms = new QLabel(
-            QStringLiteral("Windows   ·   Linux   ·   macOS"), root);
-        platforms->setObjectName(QStringLiteral("platforms"));
-        platforms->setAlignment(Qt::AlignCenter);
-        layout->addWidget(platforms);
+        auto *navigationMenu = menuBar()->addMenu(QStringLiteral("Navigate"));
+        const auto addPageAction = [navigationMenu, tabs](const QString &label,
+                                                          int index) {
+            auto *action = navigationMenu->addAction(label);
+            QObject::connect(action, &QAction::triggered, tabs,
+                             [tabs, index] { tabs->setCurrentIndex(index); });
+        };
+        addPageAction(QStringLiteral("Home"), 0);
+        addPageAction(QStringLiteral("Settings"), 1);
+        addPageAction(QStringLiteral("About"), 2);
 
         setCentralWidget(root);
 
@@ -251,9 +326,8 @@ private:
         checkInProgress_ = true;
         checkButton_->setEnabled(false);
         checkButton_->setText(QStringLiteral("Checking…"));
-        status_->setText(QStringLiteral("Checking the MakeMKV forum…"));
-        detail_->setText(
-            QStringLiteral("Looking for the latest published beta key."));
+        status_->setText(QStringLiteral("Checking…"));
+        detail_->setText(QStringLiteral("Fetching the latest beta key."));
         availableKey_.clear();
         expiryDate_ = {};
         keyField_->clear();
@@ -274,7 +348,7 @@ private:
 
             checkInProgress_ = false;
             checkButton_->setEnabled(true);
-            checkButton_->setText(QStringLiteral("Check for latest key"));
+            checkButton_->setText(QStringLiteral("Check for key"));
 
             if (error != QNetworkReply::NoError) {
                 status_->setText(QStringLiteral("Could not retrieve the key"));
@@ -291,9 +365,7 @@ private:
             const auto match = keyPattern.match(pageText);
             if (!match.hasMatch()) {
                 status_->setText(QStringLiteral("No beta key found"));
-                detail_->setText(QStringLiteral(
-                    "The forum page loaded, but no key in the expected "
-                    "format was found."));
+                detail_->setText(QStringLiteral("No beta key found on the forum."));
                 return;
             }
 
@@ -323,8 +395,7 @@ private:
 
     void updateDestinationLabel() {
         const QString target = KeyStore::destination();
-        destinationLabel_->setText(
-            QStringLiteral("Will update: %1").arg(target));
+        destinationLabel_->setText(target);
     }
 
     void refreshInstalledKeyStatus(bool notifyIfNew = false) {
@@ -339,38 +410,29 @@ private:
         }
 
         const QString expiryDescription = expiryDate_.isValid()
-                                              ? QStringLiteral("Valid until %1. ")
+                                              ? QStringLiteral("Valid until %1")
                                                     .arg(QLocale(QLocale::English).toString(
                                                         expiryDate_,
                                                         QStringLiteral("d MMMM yyyy")))
-                                              : QStringLiteral("The validity date "
-                                                               "could not be read. ");
+                                              : QStringLiteral("Expiry date unavailable");
         if (expiryDate_.isValid() && expiryDate_ < QDate::currentDate()) {
             status_->setText(QStringLiteral("The published key has expired"));
-            detail_->setText(expiryDescription +
-                             QStringLiteral("It will not be applied."));
+            detail_->setText(QStringLiteral("Expired %1").arg(
+                QLocale(QLocale::English).toString(
+                    expiryDate_, QStringLiteral("d MMMM yyyy"))));
             applyButton_->setVisible(false);
             return;
         }
 
         if (installedKey == availableKey_) {
             status_->setText(QStringLiteral("MakeMKV is up to date"));
-            detail_->setText(expiryDescription +
-                             QStringLiteral("The latest published beta key "
-                                            "is already installed."));
+            detail_->setText(expiryDescription);
             applyButton_->setVisible(false);
             return;
         }
 
         status_->setText(QStringLiteral("A new beta key is available"));
-        detail_->setText(
-            expiryDescription +
-            (installedKey.isEmpty()
-                 ? QStringLiteral("No beta key is currently configured. "
-                                  "Apply the key shown above to the target below.")
-                 : QStringLiteral("The installed key differs from the key "
-                                  "shown above. Review the target below, then "
-                                  "apply it.")));
+        detail_->setText(expiryDescription);
         applyButton_->setVisible(true);
         applyButton_->setEnabled(true);
         if (notifyIfNew) {
