@@ -266,8 +266,7 @@ public:
         setWindowTitle(QStringLiteral("MakeMKV AutoKey %1")
                             .arg(QStringLiteral(APP_VERSION)));
         setWindowIcon(appIcon);
-        setMinimumSize(600, 540);
-        resize(620, 600);
+        setFixedSize(620, 620);
 
         auto *root = new QWidget(this);
         auto *layout = new QVBoxLayout(root);
@@ -297,7 +296,11 @@ public:
         dismissUpdateBannerButton_ = new QPushButton(QStringLiteral("×"),
                                                       appUpdateBanner_);
         dismissUpdateBannerButton_->setObjectName(QStringLiteral("secondary"));
-        dismissUpdateBannerButton_->setFixedWidth(34);
+        dismissUpdateBannerButton_->setFixedSize(36, 36);
+        dismissUpdateBannerButton_->setStyleSheet(
+            QStringLiteral("padding: 0px; font-size: 18px;"));
+        dismissUpdateBannerButton_->setToolTip(
+            QStringLiteral("Hide update notice"));
         bannerLayout->addWidget(dismissUpdateBannerButton_);
         appUpdateBanner_->hide();
         layout->addWidget(appUpdateBanner_);
