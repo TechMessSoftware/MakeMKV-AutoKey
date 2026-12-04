@@ -1,5 +1,13 @@
 /builds/
 /build/
+/cmake-build-*/
+/CMakeFiles/
+/CMakeCache.txt
+/cmake_install.cmake
+/compile_commands.json
+/CMakeUserPresets.json
 /tests/
 /old_src/
 /.env
+*.user
+*.suo
