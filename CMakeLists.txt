@@ -8,7 +8,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 set(CMAKE_AUTORCC ON)
 
-find_package(Qt6 6.5 REQUIRED COMPONENTS Network Svg Widgets)
+find_package(Qt6 6.5 REQUIRED COMPONENTS Network Widgets)
 include(GNUInstallDirs)
 
 qt_standard_project_setup()
@@ -20,7 +20,7 @@ qt_add_executable(MakeMKVAutoKey
     resources/app_assets.qrc
 )
 
-target_link_libraries(MakeMKVAutoKey PRIVATE Qt6::Network Qt6::Svg Qt6::Widgets)
+target_link_libraries(MakeMKVAutoKey PRIVATE Qt6::Network Qt6::Widgets)
 
 set_target_properties(MakeMKVAutoKey PROPERTIES
     OUTPUT_NAME "MakeMKV-AutoKey"

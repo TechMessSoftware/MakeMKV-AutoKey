@@ -20,8 +20,6 @@
 #include <QPalette>
 #include <QPushButton>
 #include <QPixmap>
-#include <QPainter>
-#include <QSvgRenderer>
 #include <QRegularExpression>
 #include <QSettings>
 #include <QSystemTrayIcon>
@@ -104,11 +102,9 @@ public:
         brand->setFixedSize(536, 125);
         QPixmap logoPixmap(brand->size());
         logoPixmap.fill(Qt::transparent);
-        QSvgRenderer logoRenderer(QStringLiteral(":/branding/logo.svg"));
-        if (logoRenderer.isValid()) {
-            QPainter painter(&logoPixmap);
-            logoRenderer.render(&painter, QRectF(0, 0, logoPixmap.width(), logoPixmap.height()));
-        }
+        const QPixmap bannerPixmap(QStringLiteral(":/branding/banner.png"));
+        logoPixmap = bannerPixmap.scaled(
+            brand->size(), Qt::KeepAspectRatio, Qt::SmoothTransformation);
         brand->setPixmap(logoPixmap);
         brand->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
         layout->addWidget(brand, 0, Qt::AlignHCenter);

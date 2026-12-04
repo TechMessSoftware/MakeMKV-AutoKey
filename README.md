@@ -1,5 +1,5 @@
 <h1 align="center">
-  <img src="assets/logo.svg" alt="MakeMKV AutoKey — beta key updater" width="620">
+  <img src="assets/makemkv-autokey-banner.png" alt="MakeMKV AutoKey — beta key updater" width="620">
 </h1>
 
 ## 🔑 About
