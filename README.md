@@ -10,11 +10,9 @@ MakeMKV-AutoKey helps keep your MakeMKV beta key up to date. The beta key change
 - 🌍 Planned to run on Windows, Linux, and macOS.
 - 💚 100% open source under the [MIT License](LICENSE).
 
-## 💻 Platforms
+## 💻 Platforms (planned)
 
-<img src="https://cdn.simpleicons.org/windows" alt="Windows" height="32">
-<img src="https://cdn.simpleicons.org/linux" alt="Linux" height="32">
-<img src="https://cdn.simpleicons.org/apple" alt="macOS" height="32">
+![Windows](https://img.shields.io/badge/Windows-0078D4?logo=windows&logoColor=white) ![Linux](https://img.shields.io/badge/Linux-FCC624?logo=linux&logoColor=black) ![macOS](https://img.shields.io/badge/macOS-000000?logo=apple&logoColor=white)
 
 This is a ground-up redesign of the original Windows-only project.
 
