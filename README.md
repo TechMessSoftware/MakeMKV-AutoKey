@@ -1,4 +1,6 @@
-# MakeMKV-AutoKey
+<h1 align="center">
+  <img src="assets/logo.svg" alt="MakeMKV AutoKey — beta key updater" width="620">
+</h1>
 
 ## 🔑 About
 
