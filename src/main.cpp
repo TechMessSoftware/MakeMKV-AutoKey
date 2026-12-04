@@ -18,16 +18,19 @@
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QPalette>
+#include <QPainter>
 #include <QPushButton>
+#include <QPixmap>
 #include <QRegularExpression>
 #include <QSettings>
-#include <QStyle>
 #include <QSystemTrayIcon>
 #include <QTextDocument>
 #include <QTimer>
 #include <QUrl>
 #include <QVBoxLayout>
 #include <QWidget>
+#include <QIcon>
+#include <QSvgRenderer>
 
 #include "key_store.h"
 
@@ -85,9 +88,10 @@ constexpr auto kStyleSheet = R"(
 
 class MainWindow final : public QMainWindow {
 public:
-    MainWindow()
+    explicit MainWindow(const QIcon &appIcon)
         : networkManager_(new QNetworkAccessManager(this)) {
         setWindowTitle(QStringLiteral("MakeMKV AutoKey"));
+        setWindowIcon(appIcon);
         setMinimumSize(520, 480);
         resize(600, 560);
 
@@ -96,13 +100,31 @@ public:
         layout->setContentsMargins(32, 30, 32, 24);
         layout->setSpacing(12);
 
+        auto *brandRow = new QHBoxLayout();
+        auto *mark = new QLabel(root);
+        mark->setFixedSize(68, 68);
+        QPixmap markPixmap(mark->size());
+        markPixmap.fill(Qt::transparent);
+        QSvgRenderer markRenderer(QStringLiteral(":/branding/app_icon.svg"));
+        QPainter markPainter(&markPixmap);
+        markRenderer.render(&markPainter, QRectF(0, 0, 68, 68));
+        markPainter.end();
+        mark->setPixmap(markPixmap);
+        mark->setScaledContents(false);
+        auto *brandText = new QVBoxLayout();
         auto *title = new QLabel(QStringLiteral("MakeMKV AutoKey"), root);
         title->setObjectName(QStringLiteral("title"));
         auto *subtitle = new QLabel(
             QStringLiteral("Keep your MakeMKV beta key up to date."), root);
         subtitle->setObjectName(QStringLiteral("subtitle"));
-        layout->addWidget(title);
-        layout->addWidget(subtitle);
+        brandText->addStretch(1);
+        brandText->addWidget(title);
+        brandText->addWidget(subtitle);
+        brandText->addStretch(1);
+        brandRow->addWidget(mark);
+        brandRow->addLayout(brandText);
+        brandRow->addStretch(1);
+        layout->addLayout(brandRow);
         layout->addSpacing(14);
 
         auto *card = new QFrame(root);
@@ -216,8 +238,7 @@ public:
                 this, [this] { checkForKey(true); });
         if (QSystemTrayIcon::isSystemTrayAvailable()) {
             trayIcon_ = new QSystemTrayIcon(
-                QApplication::style()->standardIcon(QStyle::SP_ComputerIcon),
-                this);
+                appIcon, this);
             trayIcon_->setToolTip(QStringLiteral("MakeMKV AutoKey"));
             trayIcon_->show();
         }
@@ -484,7 +505,16 @@ int main(int argc, char *argv[]) {
     application.setPalette(palette);
     application.setStyleSheet(QString::fromUtf8(kStyleSheet));
 
-    MainWindow window;
+    QSvgRenderer iconRenderer(QStringLiteral(":/branding/app_icon.svg"));
+    QPixmap iconPixmap(256, 256);
+    iconPixmap.fill(Qt::transparent);
+    QPainter iconPainter(&iconPixmap);
+    iconRenderer.render(&iconPainter, QRectF(0, 0, 256, 256));
+    iconPainter.end();
+    const QIcon appIcon(iconPixmap);
+    application.setWindowIcon(appIcon);
+
+    MainWindow window(appIcon);
     window.show();
     return application.exec();
 }

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+  <title id="title">MakeMKV AutoKey</title>
+  <desc id="desc">A simple blue Blu-ray disc with a key.</desc>
+  <circle cx="256" cy="256" r="244" fill="#1769aa"/>
+  <circle cx="256" cy="256" r="220" fill="none" stroke="#5db8e8" stroke-width="5"/>
+  <circle cx="256" cy="256" r="187" fill="none" stroke="#75c5ec" stroke-width="3" opacity=".75"/>
+  <circle cx="256" cy="256" r="48" fill="#0e4776" stroke="#8bd2f3" stroke-width="5"/>
+  <circle cx="256" cy="256" r="17" fill="#d8f1fc"/>
+  <circle cx="151" cy="145" r="34" fill="none" stroke="#ffffff" stroke-width="20"/>
+  <path d="M185 145h202v30h-48v25h-30v-25H185" fill="none" stroke="#ffffff" stroke-width="20" stroke-linejoin="round" stroke-linecap="square"/>
+</svg>
+

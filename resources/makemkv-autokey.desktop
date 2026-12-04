@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=MakeMKV AutoKey
+Comment=Keep the MakeMKV beta key up to date
+Exec=MakeMKV-AutoKey
+Icon=makemkv-autokey
+Categories=Utility;
+Terminal=false

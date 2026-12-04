@@ -6,7 +6,8 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-find_package(Qt6 6.5 REQUIRED COMPONENTS Network Widgets)
+find_package(Qt6 6.5 REQUIRED COMPONENTS Network Svg Widgets)
+include(GNUInstallDirs)
 
 qt_standard_project_setup()
 
@@ -14,12 +15,39 @@ qt_add_executable(MakeMKVAutoKey
     src/key_store.cpp
     src/key_store.h
     src/main.cpp
+    resources/app_assets.qrc
 )
 
-target_link_libraries(MakeMKVAutoKey PRIVATE Qt6::Network Qt6::Widgets)
+target_link_libraries(MakeMKVAutoKey PRIVATE Qt6::Network Qt6::Svg Qt6::Widgets)
 
 set_target_properties(MakeMKVAutoKey PROPERTIES
     OUTPUT_NAME "MakeMKV-AutoKey"
     MACOSX_BUNDLE TRUE
     WIN32_EXECUTABLE TRUE
 )
+
+install(TARGETS MakeMKVAutoKey
+    BUNDLE DESTINATION .
+    RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
+)
+
+if(WIN32)
+    enable_language(RC)
+    configure_file(resources/windows_icon.rc.in
+                   ${CMAKE_CURRENT_BINARY_DIR}/windows_icon.rc @ONLY)
+    target_sources(MakeMKVAutoKey PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/windows_icon.rc)
+endif()
+
+if(APPLE)
+    set_target_properties(MakeMKVAutoKey PROPERTIES MACOSX_BUNDLE_ICON_FILE "app_icon.icns")
+    set_source_files_properties(assets/app_icon.icns PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+    target_sources(MakeMKVAutoKey PRIVATE assets/app_icon.icns)
+endif()
+
+if(UNIX AND NOT APPLE)
+    install(FILES assets/app_icon.svg
+            DESTINATION "${CMAKE_INSTALL_DATAROOTDIR}/icons/hicolor/scalable/apps"
+            RENAME makemkv-autokey.svg)
+    install(FILES resources/makemkv-autokey.desktop
+            DESTINATION "${CMAKE_INSTALL_DATAROOTDIR}/applications")
+endif()
