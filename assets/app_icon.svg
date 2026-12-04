@@ -1,12 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
   <title id="title">MakeMKV AutoKey</title>
-  <desc id="desc">A simple blue Blu-ray disc with a key.</desc>
-  <circle cx="256" cy="256" r="244" fill="#1769aa"/>
-  <circle cx="256" cy="256" r="220" fill="none" stroke="#5db8e8" stroke-width="5"/>
-  <circle cx="256" cy="256" r="187" fill="none" stroke="#75c5ec" stroke-width="3" opacity=".75"/>
-  <circle cx="256" cy="256" r="48" fill="#0e4776" stroke="#8bd2f3" stroke-width="5"/>
-  <circle cx="256" cy="256" r="17" fill="#d8f1fc"/>
-  <circle cx="151" cy="145" r="34" fill="none" stroke="#ffffff" stroke-width="20"/>
-  <path d="M185 145h202v30h-48v25h-30v-25H185" fill="none" stroke="#ffffff" stroke-width="20" stroke-linejoin="round" stroke-linecap="square"/>
+  <desc id="desc">A Blu-ray disc with a key and MKV lettering.</desc>
+  <rect x="8" y="8" width="496" height="496" rx="104" fill="#123c62"/>
+  <circle cx="256" cy="256" r="204" fill="#1769aa"/>
+  <circle cx="256" cy="256" r="181" fill="none" stroke="#66bde8" stroke-width="7"/>
+  <circle cx="256" cy="256" r="158" fill="none" stroke="#8bd2f3" stroke-width="4" opacity=".8"/>
+  <circle cx="256" cy="256" r="35" fill="#0e4776" stroke="#b4e6fa" stroke-width="6"/>
+  <g transform="translate(64 10) scale(.72)">
+    <circle cx="184" cy="163" r="34" fill="none" stroke="#fff" stroke-width="22"/>
+    <path d="M218 163h178v27h-34v24h-27v-24H218" fill="none" stroke="#fff" stroke-width="22" stroke-linecap="square" stroke-linejoin="round"/>
+  </g>
+  <path d="M147 386v-58l27 34 27-34v58 M221 328v58m0-29 34-29m-26 24 28 34m17-58 20 58 20-58" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="square" stroke-linejoin="round"/>
 </svg>
-

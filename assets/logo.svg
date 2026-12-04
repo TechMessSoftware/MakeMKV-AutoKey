@@ -1,14 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="680" height="150" viewBox="0 0 680 150" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="168" viewBox="0 0 720 168" role="img" aria-labelledby="title desc">
   <title id="title">MakeMKV AutoKey</title>
-  <desc id="desc">A simple blue Blu-ray disc with a key, beside the MakeMKV AutoKey name.</desc>
-  <circle cx="75" cy="75" r="70" fill="#1769aa"/>
-  <circle cx="75" cy="75" r="63" fill="none" stroke="#5db8e8" stroke-width="2.5"/>
-  <circle cx="75" cy="75" r="53" fill="none" stroke="#75c5ec" stroke-width="1.5" opacity=".75"/>
-  <circle cx="75" cy="75" r="14" fill="#0e4776" stroke="#8bd2f3" stroke-width="1.5"/>
-  <circle cx="75" cy="75" r="5" fill="#d8f1fc"/>
-  <circle cx="47" cy="49" r="12" fill="none" stroke="#fff" stroke-width="7"/>
-  <path d="M59 49h54v8H99v8h-8v-8H59" fill="none" stroke="#fff" stroke-width="7" stroke-linejoin="round" stroke-linecap="square"/>
-  <text x="166" y="82" fill="#14263d" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="52" font-weight="700" letter-spacing="-1.5">MakeMKV</text>
-  <text x="445" y="82" fill="#1769aa" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="49" font-weight="650" letter-spacing="-1">AutoKey</text>
-  <text x="169" y="117" fill="#63748a" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="14" font-weight="600" letter-spacing="3">BLU-RAY BETA KEY UPDATER</text>
+  <desc id="desc">MakeMKV AutoKey, shown with a Blu-ray disc and a key.</desc>
+  <rect x="1" y="1" width="718" height="166" rx="18" fill="#f8fafc" stroke="#dce4ec" stroke-width="2"/>
+  <rect x="15" y="15" width="138" height="138" rx="22" fill="#123c62"/>
+  <circle cx="84" cy="84" r="59" fill="#1769aa"/>
+  <circle cx="84" cy="84" r="52" fill="none" stroke="#66bde8" stroke-width="2.5"/>
+  <circle cx="84" cy="84" r="43" fill="none" stroke="#8bd2f3" stroke-width="1.5" opacity=".8"/>
+  <circle cx="84" cy="84" r="10" fill="#0e4776" stroke="#b4e6fa" stroke-width="2"/>
+  <circle cx="65" cy="58" r="9" fill="none" stroke="#fff" stroke-width="6"/>
+  <path d="M74 58h46v6h-9v7h-6v-7H74" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="square" stroke-linejoin="round"/>
+  <text x="180" y="83" fill="#14263d" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="51" font-weight="700" letter-spacing="-1.5">MakeMKV</text>
+  <text x="444" y="83" fill="#1769aa" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="48" font-weight="650" letter-spacing="-1">AutoKey</text>
+  <text x="182" y="119" fill="#63748a" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="14" font-weight="600" letter-spacing="3">BLU-RAY BETA KEY UPDATER</text>
 </svg>
