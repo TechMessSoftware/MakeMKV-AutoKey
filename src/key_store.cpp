@@ -86,6 +86,21 @@ QString defaultSettingsFile() {
     return candidates.isEmpty() ? QString{} : candidates.constFirst();
 }
 
+ApplyResult verifySavedKey(const QString &key, const QString &backupPath) {
+    QString readError;
+    const QString savedKey = currentKey(&readError);
+    if (!readError.isEmpty()) {
+        return {false,
+                QStringLiteral("Could not verify the saved key: %1").arg(readError),
+                backupPath};
+    }
+    if (savedKey != key) {
+        return {false, QStringLiteral("Could not verify the saved key: the saved value did not match."),
+                backupPath};
+    }
+    return {true, QStringLiteral("The key was saved and verified."), backupPath};
+}
+
 }  // namespace
 
 QString settingsFilePath() {
@@ -195,8 +210,7 @@ ApplyResult apply(const QString &key) {
         return {false, QStringLiteral("Could not write the MakeMKV registry setting."),
                 backupPath};
     }
-    return {true, QStringLiteral("The MakeMKV registry setting was updated."),
-            backupPath};
+    return verifySavedKey(key, backupPath);
 #else
     const QString path = settingsFilePath();
     const QFileInfo fileInfo(path);
@@ -254,7 +268,7 @@ ApplyResult apply(const QString &key) {
     if (output.write(contents) != contents.size() || !output.commit()) {
         return {false, output.errorString(), backupPath};
     }
-    return {true, QStringLiteral("The MakeMKV settings file was updated."), backupPath};
+    return verifySavedKey(key, backupPath);
 #endif
 }
 

@@ -510,18 +510,18 @@ private:
 
         const KeyStore::ApplyResult result = KeyStore::apply(availableKey_);
         if (!result.success) {
-            status_->setText(QStringLiteral("Could not apply the beta key"));
+            status_->setText(result.message.startsWith(QStringLiteral("Could not verify"))
+                                 ? QStringLiteral("Key saved, but not verified")
+                                 : QStringLiteral("Could not apply the beta key"));
             detail_->setText(result.message);
             return;
         }
 
         status_->setText(QStringLiteral("Beta key applied"));
         detail_->setText(result.backupPath.isEmpty()
-                             ? QStringLiteral("The latest key is installed. "
-                                              "There was no existing key to back up.")
-                             : QStringLiteral("The latest key is installed. "
-                                              "Backup saved to %1")
-                                   .arg(result.backupPath));
+                             ? result.message
+                             : QStringLiteral("%1 Backup saved to %2")
+                                   .arg(result.message, result.backupPath));
         applyButton_->setEnabled(false);
     }
 
