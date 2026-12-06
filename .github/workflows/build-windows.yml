@@ -54,12 +54,12 @@ jobs:
             throw "Could not read the project version from CMakeLists.txt."
           }
 
-          $exeName = "MakeMKV-AutoKey-$version.exe"
-          $builtExe = Join-Path $PWD "build/Release/$exeName"
+          $builtExe = Join-Path $PWD "build/Release/MakeMKV-AutoKey-$version.exe"
           if (-not (Test-Path -LiteralPath $builtExe -PathType Leaf)) {
             throw "Expected built executable was not found: $builtExe"
           }
 
+          $exeName = "MakeMKV-AutoKey-$version-windows-x86_64.exe"
           $stage = Join-Path $PWD "dist/MakeMKV-AutoKey-$version-windows-x86_64"
           New-Item -ItemType Directory -Path $stage -Force | Out-Null
           Copy-Item -LiteralPath $builtExe -Destination (Join-Path $stage $exeName)
