@@ -12,3 +12,7 @@
 *.user
 *.suo
 /build_releaes/
+
+# Personal local release publishing helpers
+/Push-And-Collect-Release.bat
+/scripts/push-and-collect-release.ps1
