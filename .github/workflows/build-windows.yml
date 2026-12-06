@@ -11,6 +11,9 @@ on:
 permissions:
   contents: read
 
+env:
+  QT_VERSION: 6.10.2
+
 jobs:
   build:
     name: Windows x86_64 standalone executable
@@ -20,11 +23,60 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v6
 
-      - name: Install static Qt 6.7
-        uses: AllanChain/install-qt-static@v6.7
-
       - name: Set up MSVC
         uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Cache static Qt
+        id: qt-cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/qt-static
+          key: qt-static-${{ env.QT_VERSION }}-windows-2022-msvc2022-static-runtime-v1
+
+      - name: Build static Qt with static MSVC runtime
+        if: steps.qt-cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $qtSource = Join-Path $env:RUNNER_TEMP "qt-source"
+          $qtBuild = Join-Path $env:RUNNER_TEMP "qt-build"
+          $qtPrefix = Join-Path $env:RUNNER_TEMP "qt-static"
+
+          & git clone --depth 1 --branch $env:QT_VERSION https://code.qt.io/qt/qt5.git $qtSource
+          if ($LASTEXITCODE -ne 0) { throw "Could not clone Qt $env:QT_VERSION sources." }
+
+          Push-Location $qtSource
+          try {
+            & perl init-repository -f --module-subset=qtbase
+            if ($LASTEXITCODE -ne 0) { throw "Could not initialize the Qt base repository." }
+
+            New-Item -ItemType Directory -Path $qtBuild | Out-Null
+            Push-Location $qtBuild
+            try {
+              & (Join-Path $qtSource "configure.bat") `
+                -release -static -static-runtime -optimize-size `
+                -prefix $qtPrefix -no-feature-accessibility `
+                -nomake examples -nomake tests
+              if ($LASTEXITCODE -ne 0) { throw "Static Qt configuration failed." }
+
+              & cmake --build . --parallel 4
+              if ($LASTEXITCODE -ne 0) { throw "Static Qt build failed." }
+
+              & cmake --install .
+              if ($LASTEXITCODE -ne 0) { throw "Static Qt installation failed." }
+            }
+            finally {
+              Pop-Location
+            }
+          }
+          finally {
+            Pop-Location
+          }
+
+
+      - name: Add static Qt to PATH
+        shell: pwsh
+        run: Add-Content -LiteralPath $env:GITHUB_PATH -Value (Join-Path $env:RUNNER_TEMP "qt-static/bin")
 
       - name: Configure
         shell: pwsh
@@ -32,8 +84,6 @@ jobs:
           qt-cmake -S . -B build -G Ninja
           -DCMAKE_BUILD_TYPE=MinSizeRel
           -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
-          -DCMAKE_POLICY_DEFAULT_CMP0091=NEW
-          -DMAKEMKVAUTOKEY_STATIC_WINDOWS_BUILD=ON
 
       - name: Build
         shell: pwsh

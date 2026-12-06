@@ -1,10 +1,7 @@
 cmake_minimum_required(VERSION 3.21)
+cmake_policy(SET CMP0091 NEW)
 
 project(MakeMKVAutoKey VERSION 0.1.2 LANGUAGES CXX)
-
-option(MAKEMKVAUTOKEY_STATIC_WINDOWS_BUILD
-       "Exclude the optional network information plugin in static Windows builds"
-       OFF)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -26,19 +23,6 @@ qt_add_executable(MakeMKVAutoKey
 
 target_link_libraries(MakeMKVAutoKey PRIVATE Qt6::Network Qt6::Widgets)
 target_compile_definitions(MakeMKVAutoKey PRIVATE APP_VERSION=\"${PROJECT_VERSION}\")
-
-if(WIN32 AND MAKEMKVAUTOKEY_STATIC_WINDOWS_BUILD)
-    qt_import_plugins(MakeMKVAutoKey EXCLUDE_BY_TYPE networkinformation)
-    set_property(TARGET MakeMKVAutoKey PROPERTY MSVC_RUNTIME_LIBRARY MultiThreaded)
-
-    get_target_property(_makemkv_plugin_sources MakeMKVAutoKey SOURCES)
-    foreach(_makemkv_plugin_source IN LISTS _makemkv_plugin_sources)
-        if(_makemkv_plugin_source MATCHES "_init\\.cpp$")
-            set_property(SOURCE "${_makemkv_plugin_source}"
-                         APPEND PROPERTY COMPILE_OPTIONS /MT)
-        endif()
-    endforeach()
-endif()
 
 set(MAKEMKVAUTOKEY_OUTPUT_NAME "MakeMKV-AutoKey")
 if(WIN32)
