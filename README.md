@@ -47,6 +47,10 @@ cmake -S . -B build
 cmake --build build
 ```
 
+## Credits
+
+Credit for MakeMKV belongs to its creator and maintainers. MakeMKV AutoKey is an independent project and is not affiliated with or endorsed by MakeMKV. Visit the [MakeMKV website](https://www.makemkv.com/) and consider purchasing a license to support its development. This project does not claim ownership of MakeMKV.
+
 ## Original project
 
 [TechMessFixed/MakeMKV_AutoKey_GUI](https://github.com/TechMessFixed/MakeMKV_AutoKey_GUI/tree/master)
