@@ -33,6 +33,16 @@ jobs:
           path: ${{ runner.temp }}/qt-static
           key: qt-static-${{ env.QT_VERSION }}-windows-2022-msvc2022-static-runtime-v1
 
+      - name: Fetch Qt source and initialize repositories
+        if: steps.qt-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          qt_source="$(cygpath -u "$RUNNER_TEMP")/qt-source"
+          git clone --depth 1 --branch "$QT_VERSION" https://code.qt.io/qt/qt5.git "$qt_source"
+          cd "$qt_source"
+          perl init-repository -f --module-subset=qtbase
+
       - name: Build static Qt with static MSVC runtime
         if: steps.qt-cache.outputs.cache-hit != 'true'
         shell: pwsh
@@ -42,32 +52,20 @@ jobs:
           $qtBuild = Join-Path $env:RUNNER_TEMP "qt-build"
           $qtPrefix = Join-Path $env:RUNNER_TEMP "qt-static"
 
-          & git clone --depth 1 --branch $env:QT_VERSION https://code.qt.io/qt/qt5.git $qtSource
-          if ($LASTEXITCODE -ne 0) { throw "Could not clone Qt $env:QT_VERSION sources." }
-
-          Push-Location $qtSource
+          New-Item -ItemType Directory -Path $qtBuild | Out-Null
+          Push-Location $qtBuild
           try {
-            & perl init-repository -f --module-subset=qtbase
-            if ($LASTEXITCODE -ne 0) { throw "Could not initialize the Qt base repository." }
+            & (Join-Path $qtSource "configure.bat") `
+              -release -static -static-runtime -optimize-size `
+              -prefix $qtPrefix -no-feature-accessibility `
+              -nomake examples -nomake tests
+            if ($LASTEXITCODE -ne 0) { throw "Static Qt configuration failed." }
 
-            New-Item -ItemType Directory -Path $qtBuild | Out-Null
-            Push-Location $qtBuild
-            try {
-              & (Join-Path $qtSource "configure.bat") `
-                -release -static -static-runtime -optimize-size `
-                -prefix $qtPrefix -no-feature-accessibility `
-                -nomake examples -nomake tests
-              if ($LASTEXITCODE -ne 0) { throw "Static Qt configuration failed." }
+            & cmake --build . --parallel 4
+            if ($LASTEXITCODE -ne 0) { throw "Static Qt build failed." }
 
-              & cmake --build . --parallel 4
-              if ($LASTEXITCODE -ne 0) { throw "Static Qt build failed." }
-
-              & cmake --install .
-              if ($LASTEXITCODE -ne 0) { throw "Static Qt installation failed." }
-            }
-            finally {
-              Pop-Location
-            }
+            & cmake --install .
+            if ($LASTEXITCODE -ne 0) { throw "Static Qt installation failed." }
           }
           finally {
             Pop-Location
