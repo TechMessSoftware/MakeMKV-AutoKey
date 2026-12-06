@@ -152,7 +152,7 @@ QString currentKey(QString *errorMessage) {
     }
 
     static const QRegularExpression keyLine(
-        QStringLiteral(R"(^\s*app_Key\s*=\s*"?([^"\r\n]*)"?\s*$)"));
+        QStringLiteral(R"REGEX(^\s*app_Key\s*=\s*"?([^"\r\n]*)"?\s*$)REGEX"));
     while (!file.atEnd()) {
         const auto match = keyLine.match(QString::fromUtf8(file.readLine()));
         if (match.hasMatch()) {
