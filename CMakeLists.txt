@@ -30,6 +30,14 @@ target_compile_definitions(MakeMKVAutoKey PRIVATE APP_VERSION=\"${PROJECT_VERSIO
 if(WIN32 AND MAKEMKVAUTOKEY_STATIC_WINDOWS_BUILD)
     qt_import_plugins(MakeMKVAutoKey EXCLUDE_BY_TYPE networkinformation)
     set_property(TARGET MakeMKVAutoKey PROPERTY MSVC_RUNTIME_LIBRARY MultiThreaded)
+
+    get_target_property(_makemkv_plugin_sources MakeMKVAutoKey SOURCES)
+    foreach(_makemkv_plugin_source IN LISTS _makemkv_plugin_sources)
+        if(_makemkv_plugin_source MATCHES "_init\\.cpp$")
+            set_property(SOURCE "${_makemkv_plugin_source}"
+                         APPEND PROPERTY COMPILE_OPTIONS /MT)
+        endif()
+    endforeach()
 endif()
 
 set(MAKEMKVAUTOKEY_OUTPUT_NAME "MakeMKV-AutoKey")
