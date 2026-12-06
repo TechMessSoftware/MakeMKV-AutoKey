@@ -9,6 +9,12 @@
   <img src="https://img.shields.io/badge/platforms-Windows%20%7C%20Linux%20%7C%20macOS-1769aa" alt="Windows, Linux, and macOS supported">
 </p>
 
+<p align="center">
+  <a href="https://github.com/TechMessSoftware/MakeMKV-AutoKey/actions/workflows/build-windows.yml"><img src="https://github.com/TechMessSoftware/MakeMKV-AutoKey/actions/workflows/build-windows.yml/badge.svg?branch=main" alt="Windows build status"></a>
+  <a href="https://github.com/TechMessSoftware/MakeMKV-AutoKey/actions/workflows/build-linux.yml"><img src="https://github.com/TechMessSoftware/MakeMKV-AutoKey/actions/workflows/build-linux.yml/badge.svg?branch=main" alt="Linux build status"></a>
+  <a href="https://github.com/TechMessSoftware/MakeMKV-AutoKey/actions/workflows/build-macos.yml"><img src="https://github.com/TechMessSoftware/MakeMKV-AutoKey/actions/workflows/build-macos.yml/badge.svg?branch=main" alt="macOS build status"></a>
+</p>
+
 MakeMKV AutoKey checks the [MakeMKV beta key forum](https://forum.makemkv.com/forum/viewtopic.php?f=5&t=1053), compares the published key with the one installed, and lets you apply a new key when it becomes available.
 
 ## Features
