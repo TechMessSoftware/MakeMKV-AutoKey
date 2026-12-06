@@ -33,6 +33,7 @@ jobs:
           -DCMAKE_BUILD_TYPE=MinSizeRel
           -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
           -DCMAKE_POLICY_DEFAULT_CMP0091=NEW
+          -DMAKEMKVAUTOKEY_STATIC_WINDOWS_BUILD=ON
 
       - name: Build
         shell: pwsh
