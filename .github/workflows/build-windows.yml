@@ -11,37 +11,34 @@ on:
 permissions:
   contents: read
 
-env:
-  QT_VERSION: 6.10.2
-
 jobs:
   build:
-    name: Windows x86_64 package
+    name: Windows x86_64 standalone executable
     runs-on: windows-2022
 
     steps:
       - name: Check out source
         uses: actions/checkout@v6
 
-      - name: Install Qt
-        uses: jurplel/install-qt-action@v4
-        with:
-          version: ${{ env.QT_VERSION }}
-          host: windows
-          target: desktop
-          arch: win64_msvc2022_64
+      - name: Install static Qt 6.7
+        uses: AllanChain/install-qt-static@v6.7
+
+      - name: Set up MSVC
+        uses: ilammy/msvc-dev-cmd@v1
 
       - name: Configure
         shell: pwsh
         run: >-
-          cmake -S . -B build -G "Visual Studio 17 2022" -A x64
-          "-DCMAKE_PREFIX_PATH=$env:QT_ROOT_DIR"
+          qt-cmake -S . -B build -G Ninja
+          -DCMAKE_BUILD_TYPE=MinSizeRel
+          -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
+          -DCMAKE_POLICY_DEFAULT_CMP0091=NEW
 
       - name: Build
         shell: pwsh
-        run: cmake --build build --config Release --parallel
+        run: cmake --build build --parallel
 
-      - name: Bundle Qt and create ZIP package
+      - name: Prepare standalone executable
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
@@ -54,36 +51,20 @@ jobs:
             throw "Could not read the project version from CMakeLists.txt."
           }
 
-          $builtExe = Join-Path $PWD "build/Release/MakeMKV-AutoKey-$version.exe"
+          $builtExe = Join-Path $PWD "build/MakeMKV-AutoKey-$version.exe"
           if (-not (Test-Path -LiteralPath $builtExe -PathType Leaf)) {
             throw "Expected built executable was not found: $builtExe"
           }
 
           $exeName = "MakeMKV-AutoKey-$version-windows-x86_64.exe"
-          $stage = Join-Path $PWD "dist/MakeMKV-AutoKey-$version-windows-x86_64"
-          New-Item -ItemType Directory -Path $stage -Force | Out-Null
-          Copy-Item -LiteralPath $builtExe -Destination (Join-Path $stage $exeName)
+          $output = Join-Path $PWD "dist/$exeName"
+          New-Item -ItemType Directory -Path (Split-Path -Parent $output) -Force | Out-Null
+          Copy-Item -LiteralPath $builtExe -Destination $output
 
-          $windeployqt = Join-Path $env:QT_ROOT_DIR "bin/windeployqt.exe"
-          & $windeployqt --release --no-translations (Join-Path $stage $exeName)
-          if ($LASTEXITCODE -ne 0) {
-            throw "windeployqt failed with exit code $LASTEXITCODE."
-          }
-
-          if (-not (Test-Path -LiteralPath (Join-Path $stage "platforms/qwindows.dll"))) {
-            throw "Qt's Windows platform plugin was not bundled."
-          }
-          if (-not (Test-Path -LiteralPath (Join-Path $stage "tls/qschannelbackend.dll"))) {
-            throw "Qt's Windows TLS backend was not bundled."
-          }
-
-          $archive = Join-Path $PWD "dist/MakeMKV-AutoKey-$version-windows-x86_64.zip"
-          Compress-Archive -Path (Join-Path $stage "*") -DestinationPath $archive -CompressionLevel Optimal
-
-      - name: Upload Windows package
+      - name: Upload Windows executable
         uses: actions/upload-artifact@v6
         with:
           name: MakeMKV-AutoKey-windows-x86_64
-          path: dist/MakeMKV-AutoKey-*-windows-x86_64.zip
+          path: dist/MakeMKV-AutoKey-*-windows-x86_64.exe
           if-no-files-found: error
           retention-days: 30
