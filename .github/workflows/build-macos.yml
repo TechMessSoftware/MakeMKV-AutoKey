@@ -1,0 +1,71 @@
+name: Build macOS disk images
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: macOS ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x86_64
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+
+      - name: Install build tools
+        run: brew install cmake ninja qt
+
+      - name: Configure
+        run: >-
+          cmake -S . -B build -G Ninja
+          -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_PREFIX_PATH="$(brew --prefix qt)"
+
+      - name: Build
+        run: cmake --build build --parallel
+
+      - name: Bundle Qt and create disk image
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          app_bundle="${GITHUB_WORKSPACE}/build/MakeMKV-AutoKey.app"
+          qt_prefix="$(brew --prefix qt)"
+          version="$(sed -nE 's/^project\(MakeMKVAutoKey VERSION ([^ ]+).*/\1/p' CMakeLists.txt)"
+
+          test -d "$app_bundle"
+          test -x "$qt_prefix/bin/macdeployqt"
+          test -n "$version"
+
+          cd build
+          "$qt_prefix/bin/macdeployqt" MakeMKV-AutoKey.app -dmg
+
+          dmg="MakeMKV-AutoKey.dmg"
+          test -f "$dmg"
+
+          mkdir -p dist
+          cp "$dmg" "dist/MakeMKV-AutoKey-${version}-macos-${{ matrix.arch }}.dmg"
+
+      - name: Upload disk image
+        uses: actions/upload-artifact@v6
+        with:
+          name: MakeMKV-AutoKey-macos-${{ matrix.arch }}
+          path: build/dist/*.dmg
+          if-no-files-found: error
+          retention-days: 30
