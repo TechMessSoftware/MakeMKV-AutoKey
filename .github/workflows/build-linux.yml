@@ -1,0 +1,103 @@
+name: Build Linux AppImage
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+env:
+  QT_VERSION: 6.10.2
+
+jobs:
+  build:
+    name: Linux x86_64 AppImage
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake ninja-build python3-venv libgl1-mesa-dev
+
+      - name: Install Qt
+        run: |
+          python3 -m venv "$RUNNER_TEMP/aqt-venv"
+          "$RUNNER_TEMP/aqt-venv/bin/pip" install aqtinstall
+          "$RUNNER_TEMP/aqt-venv/bin/aqt" install-qt linux desktop "$QT_VERSION" gcc_64 --outputdir "$RUNNER_TEMP/Qt"
+          echo "QT_PREFIX=$RUNNER_TEMP/Qt/$QT_VERSION/gcc_64" >> "$GITHUB_ENV"
+
+      - name: Configure
+        run: >-
+          cmake -S . -B build -G Ninja
+          -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_INSTALL_PREFIX=/usr
+          -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/Qt/$QT_VERSION/gcc_64"
+
+      - name: Build and stage AppDir
+        run: |
+          set -euo pipefail
+
+          cmake --build build --parallel
+          appdir="$RUNNER_TEMP/AppDir"
+          DESTDIR="$appdir" cmake --install build
+          cp assets/app_icon.png "$appdir/makemkv-autokey.png"
+
+      - name: Download linuxdeploy tools
+        run: |
+          curl -fL --retry 3 -o "$RUNNER_TEMP/linuxdeploy-x86_64.AppImage" \
+            https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
+          curl -fL --retry 3 -o "$RUNNER_TEMP/linuxdeploy-plugin-qt-x86_64.AppImage" \
+            https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage
+          chmod +x "$RUNNER_TEMP"/*.AppImage
+
+      - name: Bundle Qt and create AppImage
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          appdir="$RUNNER_TEMP/AppDir"
+          qt_prefix="$RUNNER_TEMP/Qt/$QT_VERSION/gcc_64"
+          export QMAKE="$qt_prefix/bin/qmake"
+          export LD_LIBRARY_PATH="$qt_prefix/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+          export EXTRA_PLATFORM_PLUGINS=libqoffscreen.so
+
+          cd "$RUNNER_TEMP"
+          APPIMAGE_EXTRACT_AND_RUN=1 ./linuxdeploy-x86_64.AppImage \
+            --appdir "$appdir" \
+            --desktop-file "$appdir/usr/share/applications/makemkv-autokey.desktop" \
+            --icon-file "$appdir/usr/share/icons/hicolor/scalable/apps/makemkv-autokey.svg" \
+            --plugin qt \
+            --output appimage
+
+          image="$(find "$RUNNER_TEMP" -maxdepth 1 -type f -name "*.AppImage" ! -name "linuxdeploy*" -print -quit)"
+          test -n "$image"
+
+          version="$(sed -nE 's/^project\(MakeMKVAutoKey VERSION ([^ ]+).*/\1/p' "$GITHUB_WORKSPACE/CMakeLists.txt")"
+          test -n "$version"
+
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          artifact="$GITHUB_WORKSPACE/dist/MakeMKV-AutoKey-${version}-linux-x86_64.AppImage"
+          cp "$image" "$artifact"
+
+          set +e
+          APPIMAGE_EXTRACT_AND_RUN=1 QT_QPA_PLATFORM=offscreen timeout 8s "$artifact"
+          smoke_status=$?
+          set -e
+          test "$smoke_status" -eq 124
+
+      - name: Upload AppImage
+        uses: actions/upload-artifact@v6
+        with:
+          name: MakeMKV-AutoKey-linux-x86_64
+          path: dist/*.AppImage
+          if-no-files-found: error
+          retention-days: 30
