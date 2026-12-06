@@ -33,14 +33,14 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/aqt-venv"
           "$RUNNER_TEMP/aqt-venv/bin/pip" install aqtinstall
           "$RUNNER_TEMP/aqt-venv/bin/aqt" install-qt linux desktop "$QT_VERSION" linux_gcc_64 --outputdir "$RUNNER_TEMP/Qt"
-          echo "QT_PREFIX=$RUNNER_TEMP/Qt/$QT_VERSION/linux_gcc_64" >> "$GITHUB_ENV"
+          echo "QT_PREFIX=$RUNNER_TEMP/Qt/$QT_VERSION/gcc_64" >> "$GITHUB_ENV"
 
       - name: Configure
         run: >-
           cmake -S . -B build -G Ninja
           -DCMAKE_BUILD_TYPE=Release
           -DCMAKE_INSTALL_PREFIX=/usr
-          -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/Qt/$QT_VERSION/linux_gcc_64"
+          -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/Qt/$QT_VERSION/gcc_64"
 
       - name: Build and stage AppDir
         run: |
@@ -65,7 +65,7 @@ jobs:
           set -euo pipefail
 
           appdir="$RUNNER_TEMP/AppDir"
-          qt_prefix="$RUNNER_TEMP/Qt/$QT_VERSION/linux_gcc_64"
+          qt_prefix="$RUNNER_TEMP/Qt/$QT_VERSION/gcc_64"
           export QMAKE="$qt_prefix/bin/qmake"
           export LD_LIBRARY_PATH="$qt_prefix/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
           export EXTRA_PLATFORM_PLUGINS=libqoffscreen.so
