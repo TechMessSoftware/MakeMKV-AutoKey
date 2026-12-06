@@ -65,14 +65,43 @@ jobs:
           test -n "$version"
 
           cd build
-          deploy_log="$(mktemp)"
-          "$qt_prefix/bin/macdeployqt" MakeMKV-AutoKey.app -dmg 2>&1 | tee "$deploy_log"
-          if grep -q '^ERROR:' "$deploy_log"; then
-            echo "macdeployqt reported deployment errors; refusing to publish this DMG."
+          dmg="MakeMKV-AutoKey.dmg"
+          deployed=false
+          for attempt in 1 2 3 4 5; do
+            deploy_log="$(mktemp)"
+            if "$qt_prefix/bin/macdeployqt" MakeMKV-AutoKey.app -dmg >"$deploy_log" 2>&1; then
+              deploy_status=0
+            else
+              deploy_status=$?
+            fi
+
+            if [[ "$deploy_status" -eq 0 ]] && ! grep -q '^ERROR:' "$deploy_log"; then
+              cat "$deploy_log"
+              rm -f "$deploy_log"
+              deployed=true
+              break
+            fi
+
+            if grep -Fq 'hdiutil: create failed - Resource busy' "$deploy_log" && [[ "$attempt" -lt 5 ]]; then
+              echo "Hosted macOS runner reported a transient hdiutil busy error; retrying in $((attempt * 10)) seconds ($attempt/5)."
+              cat "$deploy_log"
+              rm -f "$deploy_log"
+              rm -f "$dmg" || true
+              sleep $((attempt * 10))
+              continue
+            fi
+
+            cat "$deploy_log" >&2
+            rm -f "$deploy_log"
+            echo "macdeployqt failed; refusing to publish this DMG."
+            exit 1
+          done
+
+          if [[ "$deployed" != true ]]; then
+            echo "Could not create the DMG after five attempts."
             exit 1
           fi
 
-          dmg="MakeMKV-AutoKey.dmg"
           test -f "$dmg"
 
           mkdir -p dist
