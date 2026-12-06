@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2ea44f" alt="MIT License"></a>
-  <img src="https://img.shields.io/badge/platforms-Windows%20%7C%20Linux%20%7C%20macOS-1769aa" alt="Windows, Linux, and macOS planned">
+  <img src="https://img.shields.io/badge/platforms-Windows%20%7C%20Linux%20%7C%20macOS-1769aa" alt="Windows, Linux, and macOS supported">
 </p>
 
 MakeMKV AutoKey checks the [MakeMKV beta key forum](https://forum.makemkv.com/forum/viewtopic.php?f=5&t=1053), compares the published key with the one installed, and lets you apply a new key when it becomes available.
@@ -34,7 +34,9 @@ MakeMKV AutoKey checks the [MakeMKV beta key forum](https://forum.makemkv.com/fo
 
 ## Platforms
 
-Windows, Linux, and macOS support is planned as part of this ground-up redesign of the original Windows-only app. MakeMKV stores its key in the Windows registry; on Linux and macOS, AutoKey updates MakeMKV's `settings.conf`. If MakeMKV uses a custom settings folder, select it in the app. Existing settings are backed up before changes are made.
+MakeMKV AutoKey supports Windows, Linux, and macOS. MakeMKV stores its key in the Windows registry; on Linux and macOS, AutoKey updates MakeMKV's `settings.conf`. If MakeMKV uses a custom settings folder, select it in the app. Existing settings are backed up before changes are made.
+
+Automated builds produce a standalone Windows x86_64 executable, a Linux x86_64 AppImage, and macOS disk images for Apple silicon (arm64) and Intel (x86_64).
 
 ## Build from source
 
