@@ -42,7 +42,7 @@
 #include "key_store.h"
 
 #ifndef APP_VERSION
-#define APP_VERSION "0.1.0"
+#define APP_VERSION "0.1.3"
 #endif
 
 namespace {
