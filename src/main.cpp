@@ -1,14 +1,19 @@
 #include <QApplication>
+#include <QColor>
 #include <QDate>
 #include <QDateTime>
 #include <QDesktopServices>
-#include <QColor>
 #include <QDir>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QFont>
 #include <QFrame>
 #include <QHBoxLayout>
+#include <QIcon>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QJsonParseError>
+#include <QJsonValue>
 #include <QLabel>
 #include <QLineEdit>
 #include <QLocale>
@@ -29,14 +34,9 @@
 #include <QTextDocument>
 #include <QTimer>
 #include <QUrl>
+#include <QUrlQuery>
 #include <QVBoxLayout>
 #include <QWidget>
-#include <QIcon>
-#include <QJsonDocument>
-#include <QJsonObject>
-#include <QJsonParseError>
-#include <QJsonValue>
-#include <QUrlQuery>
 #include <QUuid>
 
 #include "key_store.h"
@@ -395,7 +395,7 @@ public:
             QStringLiteral("Change MakeMKV settings folder…"), settingsPage);
         chooseFolderButton_->setObjectName(QStringLiteral("secondary"));
         connect(chooseFolderButton_, &QPushButton::clicked,
-                this, [this] { chooseSettingsFolder(); });
+                this, &MainWindow::chooseSettingsFolder);
         settingsLayout->addWidget(chooseFolderButton_, 0, Qt::AlignLeft);
 #endif
         settingsLayout->addStretch(1);
@@ -460,17 +460,15 @@ public:
         setCentralWidget(root);
 
         connect(checkButton_, &QPushButton::clicked,
-                this, [this] { checkForKey(); });
+                this, &MainWindow::checkForKey);
         connect(applyButton_, &QPushButton::clicked,
-                this, [this] { applyLatestKey(); });
+                this, &MainWindow::applyLatestKey);
         connect(checkAppUpdatesButton_, &QPushButton::clicked,
-                this, [this] { checkForAppUpdates(); });
+                this, &MainWindow::checkForAppUpdates);
         connect(downloadAppUpdateButton_, &QPushButton::clicked,
-                this, [this] {
-                    openAppUpdateDownload();
-                });
+                this, &MainWindow::openAppUpdateDownload);
         connect(bannerDownloadButton_, &QPushButton::clicked,
-                this, [this] { openAppUpdateDownload(); });
+                this, &MainWindow::openAppUpdateDownload);
         connect(dismissUpdateBannerButton_, &QPushButton::clicked,
                 this, [this] {
                     appUpdateBannerDismissed_ = true;
@@ -883,14 +881,14 @@ private:
         }
     }
 
-    bool applyLatestKey() {
+    void applyLatestKey() {
         if (availableKey_.isEmpty()) {
-            return false;
+            return;
         }
         if (expiryDate_.isValid() && expiryDate_ < QDate::currentDate()) {
             status_->setText(QStringLiteral("The published key has expired"));
             applyButton_->setVisible(false);
-            return false;
+            return;
         }
 
         const auto answer = QMessageBox::question(
@@ -900,7 +898,7 @@ private:
                 .arg(KeyStore::destination()),
             QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
         if (answer != QMessageBox::Yes) {
-            return false;
+            return;
         }
 
         const KeyStore::ApplyResult result = KeyStore::apply(availableKey_);
@@ -909,7 +907,7 @@ private:
                                  ? QStringLiteral("Key saved, but not verified")
                                  : QStringLiteral("Could not apply the beta key"));
             detail_->setText(result.message);
-            return false;
+            return;
         }
 
         status_->setText(QStringLiteral("Beta key applied"));
@@ -923,7 +921,6 @@ private:
                                         result.backupPath));
         applyButton_->setEnabled(false);
         applyButton_->setVisible(false);
-        return true;
     }
 
     QNetworkAccessManager *networkManager_;
