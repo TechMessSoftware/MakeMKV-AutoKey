@@ -28,6 +28,7 @@
 #include <QPixmap>
 #include <QRegularExpression>
 #include <QSettings>
+#include <QSysInfo>
 #include <QStandardPaths>
 #include <QStringList>
 #include <QTabWidget>
@@ -125,6 +126,18 @@ constexpr auto kStyleSheet = R"(
 
 constexpr auto kAppUpdateApiUrl =
     "https://techmess.net/api/v1/apps/9f9986285721b3cbebc8dada09672ffa/releases";
+
+QString currentUpdatePlatform() {
+#if defined(Q_OS_WIN)
+    return QStringLiteral("windows");
+#elif defined(Q_OS_MACOS)
+    return QStringLiteral("macos");
+#elif defined(Q_OS_LINUX)
+    return QStringLiteral("linux");
+#else
+    return QStringLiteral("unknown");
+#endif
+}
 
 struct AppRelease {
     QString version;
@@ -623,6 +636,9 @@ private:
         query.addQueryItem(QStringLiteral("installId"), installId);
         query.addQueryItem(QStringLiteral("currentVersion"),
                            QStringLiteral(APP_VERSION));
+        query.addQueryItem(QStringLiteral("platform"), currentUpdatePlatform());
+        query.addQueryItem(QStringLiteral("architecture"),
+                           QSysInfo::currentCpuArchitecture());
         endpoint.setQuery(query);
 
         QNetworkRequest request(endpoint);
